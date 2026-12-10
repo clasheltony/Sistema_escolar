@@ -1,37 +1,24 @@
 const bcrypt = require('bcrypt');
+const { Op } = require('sequelize');
 const { Bimester, Teacher } = require('../models');
+const { dedupeBimesters, ensureBimestersForTeacher, validateBimesterSchedule } = require('../services/bimesters');
 
 exports.getSettings = async (req, res) => {
   try {
     const isSecretaria = req.session.role === 'secretaria';
-    const teacherFilter = isSecretaria ? {} : { teacherId: req.session.teacherId };
     const teachers = isSecretaria ? await Teacher.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']] }) : [];
 
     const selectedTeacherId = req.query.teacherId || null;
     let bimesters;
-    if (isSecretaria && selectedTeacherId) {
-      bimesters = await Bimester.findAll({ where: { teacherId: selectedTeacherId }, order: [['name', 'ASC']] });
-      if (bimesters.length === 0) {
-        await Bimester.bulkCreate([
-          { name: '1º Bimestre', startDate: '2026-02-10', endDate: '2026-04-23', teacherId: selectedTeacherId },
-          { name: '2º Bimestre', startDate: '2026-04-24', endDate: '2026-07-23', teacherId: selectedTeacherId },
-          { name: '3º Bimestre', startDate: '2026-07-24', endDate: '2026-10-05', teacherId: selectedTeacherId },
-          { name: '4º Bimestre', startDate: '2026-10-06', endDate: '2026-12-17', teacherId: selectedTeacherId }
-        ]);
-        bimesters = await Bimester.findAll({ where: { teacherId: selectedTeacherId }, order: [['name', 'ASC']] });
-      }
+    if (isSecretaria && !selectedTeacherId) {
+      bimesters = [];
+    } else if (isSecretaria) {
+      bimesters = await ensureBimestersForTeacher(Bimester, selectedTeacherId);
     } else {
-      bimesters = await Bimester.findAll({ where: teacherFilter, order: [['name', 'ASC']] });
-      if (bimesters.length === 0 && !isSecretaria) {
-        await Bimester.bulkCreate([
-          { name: '1º Bimestre', startDate: '2026-02-10', endDate: '2026-04-23', teacherId: req.session.teacherId },
-          { name: '2º Bimestre', startDate: '2026-04-24', endDate: '2026-07-23', teacherId: req.session.teacherId },
-          { name: '3º Bimestre', startDate: '2026-07-24', endDate: '2026-10-05', teacherId: req.session.teacherId },
-          { name: '4º Bimestre', startDate: '2026-10-06', endDate: '2026-12-17', teacherId: req.session.teacherId }
-        ]);
-        bimesters = await Bimester.findAll({ where: { teacherId: req.session.teacherId }, order: [['name', 'ASC']] });
-      }
+      bimesters = await ensureBimestersForTeacher(Bimester, req.session.teacherId);
     }
+
+    bimesters = dedupeBimesters(bimesters);
 
     res.render('settings', { teacherName: req.session.teacherName, role: req.session.role, bimesters, teachers, selectedTeacherId, isSecretaria });
   } catch (err) {
@@ -77,21 +64,61 @@ exports.updatePassword = async (req, res) => {
 
 exports.updateBimesters = async (req, res) => {
   try {
-    const { bimesterIds, startDates, endDates, teacherId } = req.body;
+    const asArray = value => value === undefined ? [] : (Array.isArray(value) ? value : [value]);
+    const bimesterIds = asArray(req.body.bimesterIds);
+    const startDates = asArray(req.body.startDates);
+    const endDates = asArray(req.body.endDates);
     const isSecretaria = req.session.role === 'secretaria';
+    const ownerId = isSecretaria ? req.body.teacherId : req.session.teacherId;
+    const query = isSecretaria && ownerId ? `?teacherId=${encodeURIComponent(ownerId)}` : '';
 
-    for (let i = 0; i < bimesterIds.length; i++) {
-      const where = isSecretaria ? { id: bimesterIds[i] } : { id: bimesterIds[i], teacherId: req.session.teacherId };
-      await Bimester.update({
-        startDate: startDates[i] || null,
-        endDate: endDates[i] || null
-      }, { where });
+    const reject = message => {
+      req.session.flash = { type: 'danger', text: message };
+      return res.redirect(`/settings${query}`);
+    };
+
+    if (!ownerId || !bimesterIds.length || startDates.length !== bimesterIds.length || endDates.length !== bimesterIds.length) {
+      return reject('Não foi possível validar os bimestres enviados. Recarregue a página e tente novamente.');
+    }
+    if (new Set(bimesterIds).size !== bimesterIds.length) {
+      return reject('A lista contém bimestres repetidos. Recarregue a página antes de salvar.');
     }
 
-    const query = isSecretaria && teacherId ? `?teacherId=${teacherId}` : '';
+    const configuredBimesters = dedupeBimesters(await Bimester.findAll({ where: { teacherId: ownerId } }));
+    const configuredIds = new Set(configuredBimesters.map(bimester => bimester.id));
+    if (configuredIds.size !== bimesterIds.length || bimesterIds.some(id => !configuredIds.has(id))) {
+      return reject('A lista de bimestres está desatualizada. Recarregue a página antes de salvar.');
+    }
+
+    const bimesters = await Bimester.findAll({
+      where: { id: { [Op.in]: bimesterIds }, teacherId: ownerId },
+      order: [['name', 'ASC']]
+    });
+    if (bimesters.length !== bimesterIds.length) {
+      return reject('Um ou mais bimestres não pertencem ao professor selecionado. Recarregue a página.');
+    }
+
+    const schedule = bimesters.map(bimester => {
+      const index = bimesterIds.indexOf(bimester.id);
+      return { name: bimester.name, startDate: startDates[index], endDate: endDates[index] };
+    });
+    const validationError = validateBimesterSchedule(schedule);
+    if (validationError) return reject(validationError);
+
+    await Bimester.sequelize.transaction(async transaction => {
+      for (const bimester of bimesters) {
+        const index = bimesterIds.indexOf(bimester.id);
+        await bimester.update({ startDate: startDates[index], endDate: endDates[index] }, { transaction });
+      }
+    });
+
+    req.session.flash = { type: 'success', text: 'Datas dos bimestres salvas com sucesso.' };
     res.redirect(`/settings${query}`);
   } catch (err) {
     console.error(err);
-    res.status(500).send('Erro ao salvar configurações de bimestres');
+    req.session.flash = { type: 'danger', text: 'Erro ao salvar as datas dos bimestres.' };
+    const teacherId = req.session.role === 'secretaria' && req.body.teacherId
+      ? `?teacherId=${encodeURIComponent(req.body.teacherId)}` : '';
+    res.redirect(`/settings${teacherId}`);
   }
 };

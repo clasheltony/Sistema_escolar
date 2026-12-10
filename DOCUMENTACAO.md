@@ -17,9 +17,16 @@ Sistema de gestão escolar **online**, com todos os dados centralizados no banco
 
 ### Iniciar o sistema
 ```bash
+# Executar uma vez antes da primeira inicialização após a atualização:
+node scripts/migrate_bimesters.js --apply
+
 npm start
 ```
 Acesse: `http://localhost:3000`
+
+O script remove apenas cópias de bimestres do mesmo professor, preservando o registro com mais datas preenchidas, e cria a restrição única correspondente. Para conferir o que será alterado antes de aplicar, execute `node scripts/migrate_bimesters.js` sem `--apply`.
+
+O serviço central de bimestres usa `SCHOOL_YEAR` para escolher o ano dos períodos padrão de novos professores (por padrão, o ano atual). Revise as datas do calendário em `services/bimesters.js` quando a escola publicar um novo calendário; o sistema também valida datas ausentes, inválidas e sobrepostas antes de salvar.
 
 ### Ou clique duas vezes em `iniciar.bat`
 

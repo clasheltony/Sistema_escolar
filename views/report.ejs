@@ -59,13 +59,13 @@
           <tr>
             <th>Matrícula</th>
             <th>Nome do Aluno</th>
-            <th>Freq. 1º Bim (%)</th>
-            <th>Freq. 2º Bim (%)</th>
+            <th>Freq. <%= selectedSemester === '2' ? '3º' : '1º' %> Bim (%)</th>
+            <th>Freq. <%= selectedSemester === '2' ? '4º' : '2º' %> Bim (%)</th>
             <th>Média Freq. (%)</th>
-            <th>AVI 1º Bim</th>
-            <th>AVI 2º Bim</th>
-            <th>Média 1º Bim</th>
-            <th>Média 2º Bim</th>
+            <th>AVI <%= selectedSemester === '2' ? '3º' : '1º' %> Bim</th>
+            <th>AVI <%= selectedSemester === '2' ? '4º' : '2º' %> Bim</th>
+            <th>Média <%= selectedSemester === '2' ? '3º' : '1º' %> Bim</th>
+            <th>Média <%= selectedSemester === '2' ? '4º' : '2º' %> Bim</th>
             <th>Média Semestral</th>
             <th>Status</th>
           </tr>

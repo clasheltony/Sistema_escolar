@@ -21,6 +21,12 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.UUID,
       allowNull: false
     }
+  }, {
+    indexes: [{
+      name: 'bimesters_teacher_name_unique',
+      unique: true,
+      fields: ['teacherId', 'name']
+    }]
   });
   return Bimester;
 };

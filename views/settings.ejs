@@ -61,10 +61,10 @@
                 <td class="fw-bold"><%= b.name %></td>
                 <td>
                   <input type="hidden" name="bimesterIds[]" value="<%= b.id %>">
-                  <input type="date" name="startDates[]" class="form-control" value="<%= b.startDate || '' %>">
+                  <input type="date" name="startDates[]" class="form-control" value="<%= b.startDate || '' %>" required>
                 </td>
                 <td>
-                  <input type="date" name="endDates[]" class="form-control" value="<%= b.endDate || '' %>">
+                  <input type="date" name="endDates[]" class="form-control" value="<%= b.endDate || '' %>" required>
                 </td>
               </tr>
             <% }); %>
