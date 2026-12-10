@@ -477,7 +477,7 @@
           <p id="editStudentName" class="fw-bold mb-3"></p>
           <div id="editNotaField">
             <label class="form-label">Nota (0 a 10)</label>
-            <input type="number" step="0.1" min="0" max="10" name="value" id="editValue" class="form-control">
+            <input type="number" step="0.01" min="0" max="10" name="value" id="editValue" class="form-control" required>
           </div>
           <div id="editVistoField" style="display: none;">
             <div class="form-check">
@@ -520,7 +520,7 @@
     if (type === 'Nota') {
       document.getElementById('editNotaField').style.display = 'block';
       document.getElementById('editVistoField').style.display = 'none';
-      document.getElementById('editValue').value = value || '';
+      document.getElementById('editValue').value = value ?? '';
     } else {
       document.getElementById('editNotaField').style.display = 'none';
       document.getElementById('editVistoField').style.display = 'block';
@@ -529,6 +529,12 @@
 
     var modal = new bootstrap.Modal(document.getElementById('editGradeModal'));
     modal.show();
+  }
+
+  // Activate the management tab after saving or deleting an individual grade.
+  if (window.location.hash === '#gerenciar') {
+    const manageTab = document.getElementById('gerenciar-tab');
+    if (manageTab) new bootstrap.Tab(manageTab).show();
   }
 </script>
 

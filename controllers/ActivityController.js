@@ -209,18 +209,26 @@ exports.updateSingleGrade = async (req, res) => {
   try {
     const { classId, gradeId } = req.params;
     const { value, status } = req.body;
+    const redirectToManager = () => res.redirect(`/classes/${classId}/activities#gerenciar`);
 
     const grade = await Grade.findOne({ where: { id: gradeId, classId } });
     if (!grade) return res.status(404).send('Registro não encontrado');
 
     if (grade.type === 'Nota') {
-      grade.value = (value !== undefined && value !== '') ? parseFloat(value) : null;
+      const normalizedValue = typeof value === 'string' ? value.trim().replace(',', '.') : '';
+      const parsedValue = normalizedValue === '' ? NaN : Number(normalizedValue);
+      if (!Number.isFinite(parsedValue) || parsedValue < 0 || parsedValue > 10) {
+        req.session.flash = { type: 'danger', text: 'Informe uma nota válida entre 0 e 10.' };
+        return redirectToManager();
+      }
+      grade.value = parsedValue;
     } else if (grade.type === 'Visto') {
       grade.status = (status === 'on');
     }
 
     await grade.save();
-    res.redirect(`/classes/${classId}/activities#gerenciar`);
+    req.session.flash = { type: 'success', text: 'Nota atualizada com sucesso.' };
+    redirectToManager();
   } catch (err) {
     console.error(err);
     res.status(500).send('Erro ao atualizar lançamento');
