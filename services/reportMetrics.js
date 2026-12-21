@@ -1,3 +1,5 @@
+const { categoryOf } = require('./gradeRules');
+
 function calculateBimesterData(attendances, grades) {
   const totalClasses = attendances.length;
   const presentClasses = attendances.filter(item => item.status === 'Presente').length;
@@ -16,11 +18,7 @@ function calculateBimesterData(attendances, grades) {
     }
     if (grade.type !== 'Nota') continue;
 
-    let category;
-    if (grade.activityName === 'Prova (AVI)') category = 'avi';
-    else if (grade.activityName === 'Atividade Prática') category = 'pratica';
-    else if (grade.activityName === 'Participação em Aula') category = 'participacao';
-    else if (grade.activityName === 'Recuperação') category = 'recuperacao';
+    const category = categoryOf(grade.activityName);
     if (!category) continue;
 
     const value = Number.parseFloat(grade.value);

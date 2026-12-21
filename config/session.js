@@ -26,7 +26,7 @@ function resolveSecret() {
 function createSessionMiddleware() {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
+    ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
     max: 3
   });
   pool.on('error', err => console.error('Erro no pool de sessões:', err.message));
@@ -57,28 +57,4 @@ function createSessionMiddleware() {
   };
 }
 
-// Bloqueia o acesso às tabelas pela API pública do Supabase (PostgREST).
-// O app conecta como dono das tabelas, que ignora o RLS, então nada muda para ele.
-async function hardenSupabaseTables(sequelize) {
-  // Cria a tabela de sessões já aqui (mesma estrutura do connect-pg-simple),
-  // para que ela também receba o RLS logo abaixo.
-  await sequelize.query(`CREATE TABLE IF NOT EXISTS "session" (
-    "sid" varchar NOT NULL PRIMARY KEY,
-    "sess" json NOT NULL,
-    "expire" timestamp(6) NOT NULL
-  );`);
-  await sequelize.query(`CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire");`);
-
-  const tables = ['Teachers', 'Series', 'Turmas', 'Classes', 'Students', 'Attendances', 'Grades', 'Bimesters', 'session'];
-  for (const table of tables) {
-    try {
-      await sequelize.query(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`);
-      await sequelize.query(`REVOKE ALL ON "${table}" FROM anon, authenticated;`);
-    } catch (e) {
-      // Fora do Supabase os papéis anon/authenticated não existem: ignorar.
-      if (!/does not exist/i.test(e.message)) console.error(`RLS em ${table}:`, e.message);
-    }
-  }
-}
-
-module.exports = { isProduction, createSessionMiddleware, hardenSupabaseTables };
+module.exports = { isProduction, createSessionMiddleware };

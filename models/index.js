@@ -2,10 +2,10 @@ require('dotenv').config();
 const { Sequelize, DataTypes } = require('sequelize');
 const dns = require('dns');
 
-// Alguns provedores (e redes locais) nao resolvem corretamente os hosts do Supabase.
-// Forcamos DNS publico + prioridade IPv4, como o projeto ja fazia antes.
+// O host direto do Supabase só tem IPv6 e falha em redes IPv4 (Render, muitas
+// redes locais). Priorizamos IPv4 na resolução de nomes usada pelo driver pg.
+// (Obs.: dns.setServers não afeta dns.lookup, usado nas conexões, por isso foi removido.)
 dns.setDefaultResultOrder('ipv4first');
-dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
 
 // O sistema opera exclusivamente com o banco na nuvem (Supabase/PostgreSQL).
 // Sem DATABASE_URL nao ha como iniciar com seguranca.
@@ -29,9 +29,8 @@ const sequelize = new Sequelize(connectionString, {
     idle: 10000
   },
   dialectOptions: {
-    ssl: {
-      rejectUnauthorized: false
-    },
+    // DATABASE_SSL=false permite usar um Postgres local (sem SSL) em desenvolvimento/testes.
+    ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
     keepAlive: true
   }
 });

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { HttpError } = require('../utils/httpError');
 
 // Proteção contra CSRF (Cross-Site Request Forgery) com token por sessão.
 //
@@ -28,13 +29,7 @@ function csrfProtection(req, res, next) {
   if (tokensMatch(req.session.csrfToken, received)) return next();
 
   console.warn(`CSRF: token ausente ou inválido em ${req.method} ${req.originalUrl}`);
-  return res.status(403).render('message', {
-    ok: false,
-    title: 'Sessão expirada',
-    message: 'Por segurança, esta ação não pôde ser concluída. Recarregue a página e tente novamente.',
-    link: req.session.teacherId ? '/dashboard' : '/login',
-    linkText: 'Voltar'
-  });
+  return next(new HttpError(403, 'Por segurança, esta ação não pôde ser concluída (sessão expirada ou formulário antigo). Recarregue a página e tente novamente.'));
 }
 
 module.exports = { csrfProtection, tokensMatch };

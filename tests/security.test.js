@@ -36,19 +36,19 @@ test('CSRF: GET gera um token e é liberado', () => {
 
 test('CSRF: POST sem token é recusado com 403', () => {
   const { req, res } = fakeReqRes({ session: { csrfToken: 'a'.repeat(64) } });
-  let called = false;
-  csrfProtection(req, res, () => { called = true; });
-  assert.equal(called, false);
-  assert.equal(res.statusCode, 403);
+  let error;
+  csrfProtection(req, res, err => { error = err; });
+  assert.ok(error, 'deveria encaminhar um erro');
+  assert.equal(error.status, 403);
 });
 
 test('CSRF: POST com token no corpo ou no cabeçalho é aceito', () => {
   const token = 'b'.repeat(64);
   for (const opts of [{ body: { _csrf: token } }, { headers: { 'x-csrf-token': token } }]) {
     const { req, res } = fakeReqRes({ session: { csrfToken: token }, ...opts });
-    let called = false;
-    csrfProtection(req, res, () => { called = true; });
-    assert.ok(called);
+    let error = 'não chamado';
+    csrfProtection(req, res, err => { error = err; });
+    assert.equal(error, undefined);
   }
 });
 

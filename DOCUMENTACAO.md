@@ -11,20 +11,17 @@ Sistema de gestão escolar **online**, com todos os dados centralizados no banco
 ## 🚀 Como usar
 
 ### Requisitos
-- [Node.js](https://nodejs.org) versão 18 ou superior
+- [Node.js](https://nodejs.org) versão 20 ou superior
 - Conexão com a internet (o banco fica na nuvem — Supabase)
 - Arquivo `.env` com a `DATABASE_URL` configurada
 
 ### Iniciar o sistema
 ```bash
-# Executar uma vez antes da primeira inicialização após a atualização:
-node scripts/migrate_bimesters.js --apply
-
 npm start
 ```
 Acesse: `http://localhost:3000`
 
-O script remove apenas cópias de bimestres do mesmo professor, preservando o registro com mais datas preenchidas, e cria a restrição única correspondente. Para conferir o que será alterado antes de aplicar, execute `node scripts/migrate_bimesters.js` sem `--apply`.
+Ao iniciar, o servidor aplica automaticamente as **migrações** pendentes do banco (veja a seção "Migrações do banco").
 
 O serviço central de bimestres usa `SCHOOL_YEAR` para escolher o ano dos períodos padrão de novos professores (por padrão, o ano atual). Revise as datas do calendário em `services/bimesters.js` quando a escola publicar um novo calendário; o sistema também valida datas ausentes, inválidas e sobrepostas antes de salvar.
 
@@ -93,20 +90,31 @@ sistema_escolar/
 │   └── Bimester.js           # Bimestre
 │
 ├── config/
-│   └── session.js            # Sessão no Postgres + RLS do Supabase
+│   └── session.js            # Sessão no Postgres (cookie, segredo)
+│
+├── db/
+│   ├── migrator.js           # Executor das migrações (Umzug)
+│   └── supabase.js           # protectTables(): RLS + bloqueio da API pública
+│
+├── migrations/               # Migrações versionadas (rodam 1x por banco)
 │
 ├── middleware/
 │   ├── auth.js               # Autenticação + escopo por professor (anti-IDOR)
 │   ├── csrf.js               # Token CSRF por sessão
+│   ├── errors.js             # 404 + tratador central de erros (página/JSON)
 │   ├── rateLimit.js          # Limite de tentativas (login, cadastro, senha)
 │   └── flash.js              # Mensagens temporárias (ex.: "senha alterada")
 │
 ├── services/
-│   └── mailer.js             # Envio de e-mails (confirmação/redefinição de senha)
+│   ├── mailer.js             # Envio de e-mails (confirmação/redefinição de senha)
+│   ├── gradeRules.js         # Regras de avaliação: atividades, nota mínima, recuperação
+│   ├── reportMetrics.js      # Cálculo de médias e frequência
+│   └── bimesters.js          # Calendário de bimestres
 │
 ├── utils/
 │   ├── tokens.js             # Geração e hash (sha256) dos tokens
 │   ├── dates.js              # "Hoje" no fuso da escola + validação de datas
+│   ├── httpError.js          # throw new HttpError(404, 'mensagem')
 │   └── viewHelpers.js        # jsonForScript, safeColor, todayISO (usados nas views)
 │
 ├── controllers/
@@ -127,7 +135,10 @@ sistema_escolar/
 │   └── settings.js           # Rotas de configurações
 │
 ├── scripts/
-│   └── create_user.js        # Cria usuários (professor | secretaria)
+│   ├── create_user.js        # Cria usuários (professor | secretaria)
+│   └── migrate.js            # Status/aplicação manual das migrações
+│
+├── tests/                    # node --test (unitários + integração)
 │
 └── views/
     ├── header.ejs            # Layout principal (navbar + mensagens)
@@ -393,11 +404,34 @@ Clique no ícone de sol/lua no navbar para alternar entre tema claro e escuro. A
 
 ---
 
+## 🗄️ Migrações do banco
+
+O esquema do banco é versionado na pasta `migrations/` (biblioteca [Umzug](https://github.com/sequelize/umzug)). Cada arquivo roda **uma única vez** por banco; as já aplicadas ficam registradas na tabela `SequelizeMeta`. O servidor aplica as pendentes ao iniciar.
+
+```bash
+npm run migrate          # lista aplicadas e pendentes
+npm run migrate:apply    # aplica as pendentes sem subir o servidor
+```
+
+**Para mudar o banco** (nova coluna, índice, ajuste de dados):
+1. Altere o model em `models/` (se for o caso).
+2. Crie um novo arquivo em `migrations/`, com prefixo de data para manter a ordem, ex.: `2027-01-15-01-coluna-telefone.js`, exportando `async up({ context: { sequelize, queryInterface, models } })`.
+3. Se criar uma tabela nova, chame `protectTables(sequelize, ['NovaTabela'])` (de `db/supabase.js`) para bloquear a API pública do Supabase.
+4. **Nunca edite uma migração que já foi publicada**: crie outra.
+
+---
+
 ## 🧪 Testes
 
-O sistema não possui testes automatizados. Para testar manualmente:
-1. Inicie o servidor: `npm start`
-2. Acesse `http://localhost:3000`
-3. Faça login com uma conta criada via `scripts/create_user.js` (ou com a secretaria)
-4. Crie turmas, adicione alunos, faça chamadas e registre notas
-5. Faça login como secretaria para ver os dados consolidados
+```bash
+npm test
+```
+
+- **Unitários** (sempre rodam): cálculo de médias e bimestres, CSRF, helpers de segurança e compilação de todas as views.
+- **Integração** (`tests/integration.test.js`): sobem o app de verdade contra um Postgres **local** e testam migrações, RLS, login/CSRF, isolamento entre professores, chamada, notas, relatórios e páginas de erro. Só rodam com a variável `TEST_DATABASE_URL`:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/escola_test npm test
+```
+
+> ⚠️ O banco de teste é **apagado** a cada execução. Por segurança, o teste se recusa a rodar se o host não for local.

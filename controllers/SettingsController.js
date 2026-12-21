@@ -4,27 +4,22 @@ const { Bimester, Teacher } = require('../models');
 const { dedupeBimesters, ensureBimestersForTeacher, validateBimesterSchedule } = require('../services/bimesters');
 
 exports.getSettings = async (req, res) => {
-  try {
-    const isSecretaria = req.session.role === 'secretaria';
-    const teachers = isSecretaria ? await Teacher.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']] }) : [];
+  const isSecretaria = req.session.role === 'secretaria';
+  const teachers = isSecretaria ? await Teacher.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']] }) : [];
 
-    const selectedTeacherId = req.query.teacherId || null;
-    let bimesters;
-    if (isSecretaria && !selectedTeacherId) {
-      bimesters = [];
-    } else if (isSecretaria) {
-      bimesters = await ensureBimestersForTeacher(Bimester, selectedTeacherId);
-    } else {
-      bimesters = await ensureBimestersForTeacher(Bimester, req.session.teacherId);
-    }
-
-    bimesters = dedupeBimesters(bimesters);
-
-    res.render('settings', { teacherName: req.session.teacherName, role: req.session.role, bimesters, teachers, selectedTeacherId, isSecretaria });
-  } catch (err) {
-    console.error(err);
-    res.status(500).send('Erro ao carregar configurações');
+  const selectedTeacherId = req.query.teacherId || null;
+  let bimesters;
+  if (isSecretaria && !selectedTeacherId) {
+    bimesters = [];
+  } else if (isSecretaria) {
+    bimesters = await ensureBimestersForTeacher(Bimester, selectedTeacherId);
+  } else {
+    bimesters = await ensureBimestersForTeacher(Bimester, req.session.teacherId);
   }
+
+  bimesters = dedupeBimesters(bimesters);
+
+  res.render('settings', { teacherName: req.session.teacherName, role: req.session.role, bimesters, teachers, selectedTeacherId, isSecretaria });
 };
 
 exports.updatePassword = async (req, res) => {

@@ -230,7 +230,7 @@
     function editAttendance(date) {
       const classId = <%- jsonForScript(classInfo.id) %>;
 
-      fetch(`/classes/${classId}/activities/attendance/data?date=${date}`)
+      fetch(`/classes/${classId}/activities/attendance/data?date=${encodeURIComponent(date)}`, { headers: { Accept: 'application/json' } })
         .then(res => {
           if (!res.ok) throw new Error('Erro ao carregar dados');
           return res.json();
@@ -286,10 +286,9 @@
         <div class="col-md-6">
           <label class="form-label fw-bold">Tipo de Avaliação</label>
           <select name="activityName" class="form-select" required>
-            <option value="Prova (AVI)">Prova (AVI)</option>
-            <option value="Atividade Prática">Atividade Prática</option>
-            <option value="Participação em Aula">Participação em Aula</option>
-            <option value="Recuperação">Recuperação</option>
+            <% notaActivities.forEach(function(name) { %>
+              <option value="<%= name %>"><%= name %></option>
+            <% }); %>
           </select>
         </div>
         <div class="col-md-6">
