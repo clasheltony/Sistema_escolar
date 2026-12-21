@@ -2,6 +2,38 @@
 
   <script src="/js/bootstrap.bundle.min.js"></script>
   <script>
+    // Proteção CSRF: todo formulário POST leva o token da sessão.
+    (function() {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      var token = meta ? meta.getAttribute('content') : '';
+      function addToken(form) {
+        if (!token || (form.getAttribute('method') || '').toUpperCase() !== 'POST') return;
+        var input = form.querySelector('input[name="_csrf"]');
+        if (!input) {
+          input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = '_csrf';
+          form.appendChild(input);
+        }
+        input.value = token;
+      }
+      document.querySelectorAll('form').forEach(addToken);
+      // Cobre também formulários criados/alterados depois do carregamento.
+      document.addEventListener('submit', function(e) { addToken(e.target); }, true);
+      window.csrfToken = token;
+    })();
+
+    // Confirmação antes de enviar: <form data-confirm="Mensagem">.
+    // A mensagem fica num atributo (texto puro), nunca dentro de código JS.
+    document.addEventListener('submit', function(e) {
+      var message = e.target.getAttribute('data-confirm');
+      if (message && !window.confirm(message)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  </script>
+  <script>
     // Theme toggle
     var toggle = document.getElementById('themeToggle');
     if (toggle) {

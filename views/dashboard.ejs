@@ -25,14 +25,15 @@
     </button>
   </li>
   <% series.forEach(function(s) { %>
+    <% const serieColor = safeColor(s.color); %>
     <li class="nav-item d-flex align-items-center">
-      <button class="nav-link d-flex align-items-center gap-1" data-serie="<%= s.id %>" onclick="filterBySerie('<%= s.id %>')" style="border-bottom-color: <%= s.color || '#dee2e6' %>;">
-        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:<%= s.color || '#6c757d' %>;"></span>
+      <button type="button" class="nav-link d-flex align-items-center gap-1" data-serie="<%= s.id %>" onclick="filterBySerie(this.dataset.serie)" style="border-bottom-color: <%= serieColor || '#dee2e6' %>;">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:<%= serieColor || '#6c757d' %>;"></span>
         <%= s.name %>
-        <form action="/series/<%= s.id %>/delete" method="POST" class="d-inline ms-1" onsubmit="return confirm('Excluir série <%= s.name %>?');">
-          <button class="btn btn-sm p-0 text-danger" title="Excluir série"><i class="bi bi-x-circle"></i></button>
-        </form>
       </button>
+      <form action="/series/<%= s.id %>/delete" method="POST" class="d-inline ms-1" data-confirm="Excluir série <%= s.name %>?">
+        <button type="submit" class="btn btn-sm p-0 text-danger" title="Excluir série" aria-label="Excluir série <%= s.name %>"><i class="bi bi-x-circle"></i></button>
+      </form>
     </li>
   <% }); %>
 </ul>
@@ -67,7 +68,7 @@
               <div class="d-flex gap-1">
                 <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#duplicateClassModal<%= c.id %>" title="Duplicar Turma"><i class="bi bi-files"></i></button>
                 <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#editClassModal<%= c.id %>"><i class="bi bi-pencil"></i></button>
-                <form action="/classes/<%= c.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Tem certeza?');">
+                <form action="/classes/<%= c.id %>/delete" method="POST" class="d-inline" data-confirm="Excluir <%= c.name %> – <%= c.subject || 'sem disciplina' %>? Todos os alunos, chamadas e notas desta turma serão apagados. Essa ação não pode ser desfeita.">
                   <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
                 </form>
               </div>
@@ -316,7 +317,7 @@
                         <input type="hidden" name="serieId" id="edit-serie-<%= t.id %>">
                         <button type="submit" class="btn btn-sm btn-primary" onclick="document.getElementById('edit-name-<%= t.id %>').value=document.getElementById('turma-name-<%= t.id %>').value;document.getElementById('edit-serie-<%= t.id %>').value=document.getElementById('turma-serie-<%= t.id %>').value;"><i class="bi bi-check-lg"></i></button>
                       </form>
-                      <form action="/turmas/<%= t.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Excluir turma <%= t.name %>? As aulas vinculadas serão mantidas.');">
+                      <form action="/turmas/<%= t.id %>/delete" method="POST" class="d-inline" data-confirm="Excluir turma <%= t.name %>? As aulas vinculadas serão mantidas.">
                         <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                       </form>
                     </td>

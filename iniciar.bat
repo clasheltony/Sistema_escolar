@@ -94,10 +94,6 @@ echo.
 echo   Se nao abrir automaticamente:
 echo   http://localhost:3000
 echo.
-echo   Contas padrao:
-echo     Professor: admin@escola.com / admin123
-echo     Secretaria: secretaria@escola.com / admin123
-echo.
 echo   NAO FECHE esta janela enquanto estiver
 echo   usando o sistema.
 echo ============================================
@@ -111,6 +107,7 @@ echo Pressione qualquer tecla para parar o servidor...
 pause >nul
 
 :: Parar o servidor ao fechar
-taskkill /f /im node.exe >nul 2>&1
+:: (encerra apenas o processo que escuta na porta 3000, nao todos os node.exe)
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":3000 " ^| findstr "LISTENING"') do taskkill /f /pid %%a >nul 2>&1
 echo Servidor encerrado.
 echo.

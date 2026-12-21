@@ -1,10 +1,25 @@
-const { Class, Student, Attendance, Grade } = require('../models');
+const { Student, Attendance, Grade, sequelize } = require('../models');
+const { isValidDateOnly } = require('../utils/dates');
+
+const MAX_LESSONS = 9;
+const GRADE_TYPES = ['Nota', 'Visto'];
+
+// Converte "7,5" / "7.5" em número; devolve null se vazio e NaN se inválido.
+function parseGradeValue(raw) {
+  if (raw === undefined || raw === null) return null;
+  const normalized = String(raw).trim().replace(',', '.');
+  if (normalized === '') return null;
+  return Number(normalized);
+}
+
+function isValidGrade(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 10;
+}
 
 exports.getActivities = async (req, res) => {
   try {
     const { classId } = req.params;
-    const classInfo = await Class.findByPk(classId);
-    if (!classInfo) return res.status(404).send('Turma não encontrada');
+    const classInfo = req.classInfo; // carregada e autorizada por requireClassAccess
 
     const students = await Student.findAll({ 
       where: { classId },
@@ -66,40 +81,51 @@ exports.getActivities = async (req, res) => {
 };
 
 exports.postAttendance = async (req, res) => {
+  const classId = req.params.classId;
+  const { date, lessonCount, lessonTopic, source } = req.body;
+  const backUrl = source === 'class_details' ? `/classes/${classId}` : `/classes/${classId}/activities`;
+  const reject = text => {
+    req.session.flash = { type: 'danger', text };
+    return res.redirect(backUrl);
+  };
+
   try {
-    const classId = req.params.classId;
-    const { date, lessonCount, lessonTopic, source } = req.body;
-    const count = parseInt(lessonCount) || 1;
-    const topic = (lessonTopic || '').trim();
+    if (!isValidDateOnly(date)) return reject('Informe uma data de aula válida.');
+    const count = Number.parseInt(lessonCount, 10);
+    if (!Number.isInteger(count) || count < 1 || count > MAX_LESSONS) {
+      return reject(`A quantidade de aulas deve ser entre 1 e ${MAX_LESSONS}.`);
+    }
+    const topic = String(lessonTopic || '').trim().slice(0, 200) || null;
 
-    await Attendance.destroy({ where: { classId, date } });
+    // Só aceita alunos que realmente pertencem a esta turma.
+    const students = await Student.findAll({ where: { classId }, attributes: ['id'] });
+    const studentIds = new Set(students.map(student => student.id));
 
-    const keys = Object.keys(req.body);
-    for (const key of keys) {
-      if (key.startsWith('att_')) {
-        const parts = key.split('_');
-        const l = parseInt(parts[1]);
-        const studentId = parts[2];
-
-        if (l <= count) {
-          const status = req.body[key] === 'Ausente' ? 'Ausente' : 'Presente';
-          
-          await Attendance.create({
-            date: date,
-            lessonNumber: l,
-            status: status,
-            lessonTopic: topic || null,
-            studentId: studentId,
-            classId: classId
-          });
-        }
-      }
+    const records = [];
+    for (const [key, value] of Object.entries(req.body)) {
+      const match = /^att_(\d+)_(.+)$/.exec(key);
+      if (!match) continue;
+      const lessonNumber = Number(match[1]);
+      const studentId = match[2];
+      if (lessonNumber < 1 || lessonNumber > count || !studentIds.has(studentId)) continue;
+      records.push({
+        date,
+        lessonNumber,
+        status: value === 'Ausente' ? 'Ausente' : 'Presente',
+        lessonTopic: topic,
+        studentId,
+        classId
+      });
     }
 
-    if (source === 'class_details') {
-      return res.redirect(`/classes/${classId}`);
-    }
-    res.redirect(`/classes/${classId}/activities`);
+    // Tudo ou nada: se algo falhar no meio, a chamada anterior é preservada.
+    await sequelize.transaction(async transaction => {
+      await Attendance.destroy({ where: { classId, date }, transaction });
+      if (records.length) await Attendance.bulkCreate(records, { transaction });
+    });
+
+    req.session.flash = { type: 'success', text: 'Chamada salva com sucesso.' };
+    res.redirect(backUrl);
   } catch (err) {
     console.error('postAttendance error:', err);
     res.status(500).send('Erro ao salvar chamada');
@@ -147,45 +173,48 @@ exports.deleteAttendance = async (req, res) => {
 };
 
 exports.postGrade = async (req, res) => {
-  try {
-    const classId = req.params.classId;
-    const { activityName, type, date } = req.body;
+  const classId = req.params.classId;
+  const backUrl = `/classes/${classId}/activities`;
+  const reject = text => {
+    req.session.flash = { type: 'danger', text };
+    return res.redirect(backUrl);
+  };
 
-    await Grade.destroy({ where: { classId, activityName, type, date } });
+  try {
+    const activityName = String(req.body.activityName || '').trim();
+    const { type, date } = req.body;
+
+    if (!activityName || activityName.length > 255) return reject('Informe o nome da atividade.');
+    if (!GRADE_TYPES.includes(type)) return reject('Tipo de lançamento inválido.');
+    if (!isValidDateOnly(date)) return reject('Informe uma data válida.');
 
     const students = await Student.findAll({ where: { classId } });
+    const records = [];
 
     for (const student of students) {
       if (student.active === false) continue;
-      
-      const key = `grade_${student.id}`;
-      const val = req.body[key];
+      const raw = req.body[`grade_${student.id}`];
 
       if (type === 'Nota') {
-        if (val !== null && val !== '') {
-          await Grade.create({
-            activityName,
-            type,
-            date,
-            value: parseFloat(val),
-            status: null,
-            studentId: student.id,
-            classId: classId
-          });
+        const value = parseGradeValue(raw);
+        if (value === null) continue; // aluno sem nota lançada
+        if (!isValidGrade(value)) {
+          return reject(`Nota inválida para ${student.name}: use um valor entre 0 e 10.`);
         }
-      } else if (type === 'Visto') {
-        await Grade.create({
-          activityName,
-          type,
-          date,
-          value: null,
-          status: val === 'on' ? true : false,
-          studentId: student.id,
-          classId: classId
-        });
+        records.push({ activityName, type, date, value, status: null, studentId: student.id, classId });
+      } else {
+        records.push({ activityName, type, date, value: null, status: raw === 'on', studentId: student.id, classId });
       }
     }
-    res.redirect(`/classes/${classId}/activities`);
+
+    // Tudo ou nada: substitui os lançamentos desta atividade numa transação.
+    await sequelize.transaction(async transaction => {
+      await Grade.destroy({ where: { classId, activityName, type, date }, transaction });
+      if (records.length) await Grade.bulkCreate(records, { transaction });
+    });
+
+    req.session.flash = { type: 'success', text: `${type === 'Nota' ? 'Notas salvas' : 'Vistos salvos'} com sucesso.` };
+    res.redirect(backUrl);
   } catch (err) {
     console.error('postGrade error:', err);
     res.status(500).send('Erro ao salvar notas/vistos');
@@ -215,9 +244,8 @@ exports.updateSingleGrade = async (req, res) => {
     if (!grade) return res.status(404).send('Registro não encontrado');
 
     if (grade.type === 'Nota') {
-      const normalizedValue = typeof value === 'string' ? value.trim().replace(',', '.') : '';
-      const parsedValue = normalizedValue === '' ? NaN : Number(normalizedValue);
-      if (!Number.isFinite(parsedValue) || parsedValue < 0 || parsedValue > 10) {
+      const parsedValue = parseGradeValue(value);
+      if (!isValidGrade(parsedValue)) {
         req.session.flash = { type: 'danger', text: 'Informe uma nota válida entre 0 e 10.' };
         return redirectToManager();
       }

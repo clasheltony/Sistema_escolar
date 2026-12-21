@@ -120,7 +120,7 @@
         XLSX.utils.book_append_sheet(wb, ws, sheetName);
       });
 
-      const bimesterName = <%- JSON.stringify(selectedBimesterId && bimesters.find(b => b.id == selectedBimesterId) ? bimesters.find(b => b.id == selectedBimesterId).name : "Ano_Completo") %>;
+      const bimesterName = <%- jsonForScript(selectedBimesterId && bimesters.find(b => b.id == selectedBimesterId) ? bimesters.find(b => b.id == selectedBimesterId).name : "Ano_Completo") %>;
       const cleanBimesterName = bimesterName.replace(/\s+/g, '_');
       XLSX.writeFile(wb, `Relatorio_Recuperacao_${cleanBimesterName}.xlsx`);
     }
@@ -129,7 +129,7 @@
       const element = document.getElementById('recuperacao-report-container');
       if (!element) return;
 
-      const bimesterName = <%- JSON.stringify(selectedBimesterId && bimesters.find(b => b.id == selectedBimesterId) ? bimesters.find(b => b.id == selectedBimesterId).name : "Ano_Completo") %>;
+      const bimesterName = <%- jsonForScript(selectedBimesterId && bimesters.find(b => b.id == selectedBimesterId) ? bimesters.find(b => b.id == selectedBimesterId).name : "Ano_Completo") %>;
       const cleanBimesterName = bimesterName.replace(/\s+/g, '_');
       const filename = `Relatorio_Recuperacao_${cleanBimesterName}.pdf`;
 

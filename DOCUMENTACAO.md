@@ -32,12 +32,14 @@ O serviço central de bimestres usa `SCHOOL_YEAR` para escolher o ano dos perío
 
 ---
 
-## 👥 Contas padrão
+## 👥 Contas
 
-| Conta | Email | Senha | Acesso |
-|---|---|---|---|
-| Professor Admin | admin@escola.com | admin123 | Apenas suas turmas |
-| Secretaria | secretaria@escola.com | admin123 | Todas as turmas de todos os professores |
+O sistema **não cria contas automaticamente** (antes criava contas com a senha pública `admin123`, o que era um risco de segurança). Ao iniciar, o servidor avisa no terminal se alguma conta ainda usa `admin123`. Se aparecer esse aviso, troque a senha em **Configurações**.
+
+Para criar a primeira conta (por exemplo, a secretaria):
+```bash
+node scripts/create_user.js "Secretaria" "secretaria@suaescola.com" "uma-senha-forte" secretaria
+```
 
 Novas contas de professor podem ser criadas de duas formas:
 - **Pelo próprio usuário** em `/register` (exige confirmação por e-mail antes de entrar)
@@ -90,15 +92,22 @@ sistema_escolar/
 │   ├── Grade.js              # Nota/Visto
 │   └── Bimester.js           # Bimestre
 │
+├── config/
+│   └── session.js            # Sessão no Postgres + RLS do Supabase
+│
 ├── middleware/
 │   ├── auth.js               # Autenticação + escopo por professor (anti-IDOR)
+│   ├── csrf.js               # Token CSRF por sessão
+│   ├── rateLimit.js          # Limite de tentativas (login, cadastro, senha)
 │   └── flash.js              # Mensagens temporárias (ex.: "senha alterada")
 │
 ├── services/
 │   └── mailer.js             # Envio de e-mails (confirmação/redefinição de senha)
 │
 ├── utils/
-│   └── tokens.js             # Geração e hash (sha256) dos tokens
+│   ├── tokens.js             # Geração e hash (sha256) dos tokens
+│   ├── dates.js              # "Hoje" no fuso da escola + validação de datas
+│   └── viewHelpers.js        # jsonForScript, safeColor, todayISO (usados nas views)
 │
 ├── controllers/
 │   ├── AuthController.js     # Login, cadastro, confirmação de e-mail e senhas
@@ -122,8 +131,7 @@ sistema_escolar/
 │
 └── views/
     ├── header.ejs            # Layout principal (navbar + mensagens)
-    ├── footer.ejs            # Scripts JS (tema)
-    ├── layout.ejs            # Layout alternativo (não usado)
+    ├── footer.ejs            # Scripts JS (CSRF, confirmações, tema)
     ├── login.ejs             # Login (com "esqueci a senha" e "criar conta")
     ├── register.ejs          # Cadastro público
     ├── forgot_password.ejs   # Solicitar redefinição de senha
@@ -224,7 +232,7 @@ A nova senha precisa ter ao menos **6 caracteres**.
 - Acessar relatórios de recuperação de todas as turmas
 
 ### Como usar
-1. Faça login com `secretaria@escola.com` / `admin123`
+1. Faça login com a conta de secretaria criada via `scripts/create_user.js`
 2. O dashboard mostra "Todas as Turmas" com o nome do professor em cada card
 3. Nos relatórios, há um filtro "Todos os professores"
 4. Um badge **SECRETARIA** aparece no navbar indicando o papel
@@ -349,7 +357,7 @@ O sistema usa `console.log` para registrar eventos importantes no terminal.
 
 ### Contas
 - **Cadastro público** disponível em `/register` (com confirmação por e-mail) e criação pelo administrador via `scripts/create_user.js`
-- A secretaria tem a conta fixa `secretaria@escola.com`
+- A conta de secretaria é criada pelo administrador via `scripts/create_user.js`
 - Cada usuário pode **alterar a própria senha** em Configurações e recuperá-la por e-mail na tela de login
 - Os dados de cada professor ficam isolados automaticamente pelo `teacherId`
 
@@ -360,8 +368,10 @@ O sistema usa `console.log` para registrar eventos importantes no terminal.
 ### Variáveis de ambiente (.env)
 ```env
 DATABASE_URL=postgresql://...              # OBRIGATÓRIA — banco na nuvem (Supabase)
-SESSION_SECRET=chave_secreta              # Recomendada em produção
+SESSION_SECRET=chave_aleatoria_longa       # OBRIGATÓRIA em produção (o app não inicia sem ela)
+NODE_ENV=production                        # Em produção: ativa cookie seguro e proxy confiável
 PORT=3000                                  # Porta do servidor (opcional)
+SCHOOL_TIMEZONE=America/Sao_Paulo          # Fuso usado para a "data de hoje" (opcional)
 
 APP_URL=https://seu-app.onrender.com       # URL pública (links dos e-mails)
 BREVO_API_KEY=sua_api_key                  # Envio de e-mail por API HTTPS (Brevo)
@@ -369,6 +379,14 @@ MAIL_FROM="Sistema Escolar <seuemailverificado@gmail.com>"
 ```
 
 > Sem provedor de e-mail configurado, o sistema funciona em **modo dev** (imprime os e-mails no console). Defina `APP_URL` no Render para os links apontarem para o site.
+
+### Segurança
+- **Sessões** ficam na tabela `session` do Postgres (ninguém é deslogado em reinícios/deploys); expiram após 8h sem uso. O ID de sessão é renovado a cada login.
+- **CSRF**: todo formulário POST leva um token da sessão (injetado automaticamente pelo `footer.ejs`); requisições sem ele são recusadas. Novos formulários POST funcionam sem nada extra, desde que a página inclua o `footer`.
+- **Confirmações** de exclusão usam `data-confirm="mensagem"` no `<form>` — nunca monte JavaScript com dados digitados por usuários (`onclick="f('<%= nome %>')"`), pois isso permite XSS. Para valores dentro de `<script>`, use `<%- jsonForScript(valor) %>`.
+- **Limite de tentativas**: login (10 falhas/15 min por IP), cadastro e "esqueci a senha" (5/hora).
+- **Cabeçalhos HTTP** de segurança via `helmet` (inclui CSP).
+- **RLS do Supabase**: ao iniciar, o app ativa o Row Level Security e revoga o acesso dos papéis `anon`/`authenticated` em todas as tabelas, bloqueando a API pública do Supabase.
 
 ### Tema escuro
 Clique no ícone de sol/lua no navbar para alternar entre tema claro e escuro. A preferência fica salva no navegador.

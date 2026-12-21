@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const { isValidDateOnly } = require('../utils/dates');
 
 const SCHOOL_YEAR = Number(process.env.SCHOOL_YEAR) || new Date().getFullYear();
 const DEFAULT_BIMESTERS = [
@@ -42,12 +43,6 @@ function buildDateFilter(startDate, endDate) {
   else if (startDate) date[Op.gte] = startDate;
   else if (endDate) date[Op.lte] = endDate;
   return Reflect.ownKeys(date).length ? { date } : {};
-}
-
-function isValidDateOnly(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function validateBimesterSchedule(bimesters) {

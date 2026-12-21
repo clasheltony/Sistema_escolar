@@ -1,25 +1,51 @@
 require('dotenv').config();
 const express = require('express');
-const session = require('express-session');
+const helmet = require('helmet');
 const path = require('path');
 const bcrypt = require('bcrypt');
 const { sequelize, Teacher, Serie, Turma, Class } = require('./models');
 const routes = require('./routes');
 const flash = require('./middleware/flash');
+const { csrfProtection } = require('./middleware/csrf');
+const { isProduction, createSessionMiddleware, hardenSupabaseTables } = require('./config/session');
+const viewHelpers = require('./utils/viewHelpers');
 
 const app = express();
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+Object.assign(app.locals, viewHelpers);
 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'public')));
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'escola_secreta',
-  resave: false,
-  saveUninitialized: false
+// Atrás do proxy HTTPS do host (Render/Railway/Fly): necessário para o cookie
+// "secure" e para o limite de tentativas enxergar o IP real do usuário.
+if (isProduction) app.set('trust proxy', 1);
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'self'"],
+      // 'unsafe-inline' ainda é necessário pelos scripts e onclick inline das views.
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrcAttr: ["'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'blob:'],
+      fontSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"]
+    }
+  }
 }));
+
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+const { middleware: sessionMiddleware } = createSessionMiddleware();
+app.use(sessionMiddleware);
 app.use(flash);
+app.use(csrfProtection);
 
 app.use('/', routes);
 
@@ -27,6 +53,12 @@ const PORT = process.env.PORT || 3000;
 
 sequelize.sync().then(async () => {
   console.log('Banco de dados sincronizado');
+
+  try {
+    await hardenSupabaseTables(sequelize);
+  } catch (e) {
+    console.error('Erro ao preparar tabela de sessões/RLS:', e.message);
+  }
 
   try {
     await sequelize.query(`ALTER TABLE "Classes" ADD COLUMN "turmaId" TEXT REFERENCES "Turmas"("id");`);
@@ -139,41 +171,22 @@ sequelize.sync().then(async () => {
     console.error('Erro ao atribuir dono a turmas/séries:', e.message);
   }
 
-  const adminEmail = 'admin@escola.com';
-  const existingAdmin = await Teacher.findOne({ where: { email: adminEmail } });
-  if (!existingAdmin) {
-    const hashedPassword = await bcrypt.hash('admin123', 10);
-    await Teacher.create({
-      name: 'Professor Admin',
-      email: adminEmail,
-      password: hashedPassword
-    });
-    console.log(`Professor criado: ${adminEmail} / admin123`);
-  }
-
-  const secretariaEmail = 'secretaria@escola.com';
-  const existingSecretaria = await Teacher.findOne({ where: { email: secretariaEmail } });
-  if (!existingSecretaria) {
-    const hashedPassword = await bcrypt.hash('admin123', 10);
-    await Teacher.create({
-      name: 'Secretaria',
-      email: secretariaEmail,
-      password: hashedPassword,
-      role: 'secretaria'
-    });
-    console.log(`Conta secretaria criada: ${secretariaEmail} / admin123`);
-  }
-
-  const tonyEmail = 'tonyferreira13@gmail.com';
-  const existingTony = await Teacher.findOne({ where: { email: tonyEmail } });
-  if (!existingTony) {
-    const hashedPassword = await bcrypt.hash('admin123', 10);
-    await Teacher.create({
-      name: 'Antonio Ferreira Dantas Neto',
-      email: tonyEmail,
-      password: hashedPassword
-    });
-    console.log(`Professor criado: ${tonyEmail} / admin123`);
+  // As contas NAO sao mais criadas automaticamente (antes nasciam com a senha
+  // publica "admin123"). Crie contas com: node scripts/create_user.js
+  // Aqui apenas alertamos se alguma conta ainda usa essa senha conhecida.
+  try {
+    const teachers = await Teacher.findAll({ attributes: ['email', 'password'] });
+    if (teachers.length === 0) {
+      console.warn('[AVISO] Nenhuma conta cadastrada. Crie a primeira com:');
+      console.warn('  node scripts/create_user.js "Nome" "email@escola.com" "senha-forte" secretaria');
+    }
+    for (const t of teachers) {
+      if (await bcrypt.compare('admin123', t.password)) {
+        console.warn(`[SEGURANCA] A conta ${t.email} ainda usa a senha padrao "admin123". Troque-a em Configuracoes.`);
+      }
+    }
+  } catch (e) {
+    console.error('Erro ao verificar senhas padrao:', e.message);
   }
 
   app.listen(PORT, () => {

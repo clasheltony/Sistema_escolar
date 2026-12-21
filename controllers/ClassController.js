@@ -1,6 +1,19 @@
 const { Class, Student, Teacher, Turma, Serie, Attendance, Grade } = require('../models');
 const { Op } = require('sequelize');
 const { classScope } = require('../middleware/auth');
+const { COLOR_RE } = require('../utils/viewHelpers');
+
+// A série vinculada a uma turma precisa pertencer ao mesmo professor.
+async function resolveSerieId(serieId, teacherId) {
+  if (!serieId) return null;
+  const serie = await Serie.findOne({ where: { id: serieId, teacherId } });
+  return serie ? serie.id : undefined; // undefined = série inválida
+}
+
+function flashAndBack(req, res, text) {
+  req.session.flash = { type: 'danger', text };
+  return res.redirect('/dashboard');
+}
 
 const SUBJECTS = [
   'Português', 'Matemática', 'Química', 'Física', 'História',
@@ -171,8 +184,11 @@ exports.getClassDetails = async (req, res) => {
 
 exports.createTurma = async (req, res) => {
   try {
-    const { name, serieId } = req.body;
-    await Turma.create({ name, serieId: serieId || null, teacherId: req.session.teacherId });
+    const name = String(req.body.name || '').trim();
+    if (!name) return flashAndBack(req, res, 'Informe o nome da turma.');
+    const serieId = await resolveSerieId(req.body.serieId, req.session.teacherId);
+    if (serieId === undefined) return flashAndBack(req, res, 'Série inválida.');
+    await Turma.create({ name, serieId, teacherId: req.session.teacherId });
     res.redirect('/dashboard');
   } catch (err) {
     console.error(err);
@@ -183,8 +199,13 @@ exports.createTurma = async (req, res) => {
 exports.updateTurma = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, serieId } = req.body;
-    await Turma.update({ name, serieId: serieId || null }, { where: { id, ...classScope(req) } });
+    const name = String(req.body.name || '').trim();
+    if (!name) return flashAndBack(req, res, 'Informe o nome da turma.');
+    const turma = await Turma.findOne({ where: { id, ...classScope(req) } });
+    if (!turma) return res.status(404).send('Turma não encontrada');
+    const serieId = await resolveSerieId(req.body.serieId, turma.teacherId);
+    if (serieId === undefined) return flashAndBack(req, res, 'Série inválida.');
+    await turma.update({ name, serieId });
     res.redirect('/dashboard');
   } catch (err) {
     console.error(err);
@@ -209,8 +230,10 @@ exports.deleteTurma = async (req, res) => {
 
 exports.createSerie = async (req, res) => {
   try {
-    const { name, color } = req.body;
-    await Serie.create({ name, color: color || null, teacherId: req.session.teacherId });
+    const name = String(req.body.name || '').trim();
+    if (!name) return flashAndBack(req, res, 'Informe o nome da série.');
+    const color = COLOR_RE.test(req.body.color || '') ? req.body.color : null;
+    await Serie.create({ name, color, teacherId: req.session.teacherId });
     res.redirect('/dashboard');
   } catch (err) {
     console.error(err);

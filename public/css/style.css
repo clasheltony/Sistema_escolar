@@ -1,0 +1,6 @@
+/* Estilos globais do Sistema Gestão Escolar */
+body { background-color: #f8f9fa; }
+[data-bs-theme="dark"] body { background-color: #212529; }
+.navbar { box-shadow: 0 2px 4px rgba(0, 0, 0, .1); }
+.card { box-shadow: 0 4px 6px rgba(0, 0, 0, .05); border: none; border-radius: 10px; }
+[data-bs-theme="dark"] .card-footer.bg-white { background-color: var(--bs-body-bg) !important; }

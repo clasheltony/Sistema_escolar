@@ -40,8 +40,8 @@
             <div class="col-md-3">
               <label class="form-label fw-bold">Data da Aula</label>
               <input type="date" name="date" class="form-control" required
-                value="<%= new Date().toISOString().split('T')[0] %>"
-                max="<%= new Date().toISOString().split('T')[0] %>">
+                value="<%= todayISO() %>"
+                max="<%= todayISO() %>">
             </div>
             <div class="col-md-3">
               <label class="form-label fw-bold">Qtd. de Aulas</label>
@@ -173,7 +173,7 @@
               <td class="text-end">
                 <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editStudentModal<%= s.id %>"><i class="bi bi-pencil"></i></button>
                 <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#transferStudentModal<%= s.id %>"><i class="bi bi-arrow-left-right"></i></button>
-                <form action="/classes/<%= classInfo.id %>/students/<%= s.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Remover aluno?');">
+                <form action="/classes/<%= classInfo.id %>/students/<%= s.id %>/delete" method="POST" class="d-inline" data-confirm="Remover o aluno <%= s.name %>? As chamadas e notas dele também serão excluídas.">
                   <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                 </form>
 

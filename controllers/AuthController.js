@@ -82,12 +82,12 @@ exports.postLogin = async (req, res) => {
   try {
     const teacher = await Teacher.findOne({ where: { email } });
     if (!teacher) {
-      return res.render('login', { error: 'E-mail ou senha incorretos', success: null });
+      return res.status(401).render('login', { error: 'E-mail ou senha incorretos', success: null });
     }
 
     const match = await bcrypt.compare(password || '', teacher.password);
     if (!match) {
-      return res.render('login', { error: 'E-mail ou senha incorretos', success: null });
+      return res.status(401).render('login', { error: 'E-mail ou senha incorretos', success: null });
     }
 
     if (teacher.emailVerified === false) {
@@ -97,10 +97,21 @@ exports.postLogin = async (req, res) => {
       });
     }
 
-    req.session.teacherId = teacher.id;
-    req.session.teacherName = teacher.name;
-    req.session.role = teacher.role;
-    res.redirect('/dashboard');
+    // Gera uma sessao nova no login (evita "session fixation": reaproveitar
+    // um identificador de sessao conhecido antes da autenticacao).
+    req.session.regenerate(err => {
+      if (err) {
+        console.error('Erro ao criar sessão:', err);
+        return res.status(500).render('login', { error: 'Erro interno no servidor', success: null });
+      }
+      req.session.teacherId = teacher.id;
+      req.session.teacherName = teacher.name;
+      req.session.role = teacher.role;
+      req.session.save(saveErr => {
+        if (saveErr) console.error('Erro ao salvar sessão:', saveErr);
+        res.redirect('/dashboard');
+      });
+    });
   } catch (error) {
     console.error('Erro no Login:', error);
     res.render('login', { error: 'Erro interno no servidor', success: null });
@@ -307,6 +318,9 @@ exports.postResetPassword = async (req, res) => {
 };
 
 exports.logout = (req, res) => {
-  req.session.destroy();
-  res.redirect('/login');
+  req.session.destroy(err => {
+    if (err) console.error('Erro ao encerrar sessão:', err);
+    res.clearCookie('escola.sid');
+    res.redirect('/login');
+  });
 };

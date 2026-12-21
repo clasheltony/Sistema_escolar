@@ -166,7 +166,7 @@
       const table = document.querySelector('table');
       if (!table) return;
 
-      const className = <%- JSON.stringify(selectedClass ? selectedClass.name : "Turma") %>;
+      const className = <%- jsonForScript(selectedClass ? selectedClass.name : "Turma") %>;
       let periodName = 'Ano_Completo';
       if (selectedSemester === '1') periodName = '1_Semestre';
       else if (selectedSemester === '2') periodName = '2_Semestre';
@@ -194,7 +194,7 @@
       const element = document.getElementById('report-card');
       if (!element) return;
 
-      const className = <%- JSON.stringify(selectedClass ? selectedClass.name : "Turma") %>;
+      const className = <%- jsonForScript(selectedClass ? selectedClass.name : "Turma") %>;
       let periodName = 'Ano_Completo';
       if (selectedSemester === '1') periodName = '1_Semestre';
       else if (selectedSemester === '2') periodName = '2_Semestre';
