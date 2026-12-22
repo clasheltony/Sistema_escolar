@@ -1,14 +1,23 @@
+<%
+  const loggedIn = typeof teacherName !== 'undefined' && teacherName;
+  const path = typeof currentPath !== 'undefined' ? currentPath : '';
+  const isActive = function(prefix, exact) { return exact ? path === prefix : path === prefix || path.indexOf(prefix + '/') === 0; };
+  const groups = typeof navGroups !== 'undefined' ? navGroups : [];
+  const archived = typeof archivedCount !== 'undefined' ? archivedCount : 0;
+  const isSecretariaUser = typeof role !== 'undefined' && role === 'secretaria';
+%>
 <!DOCTYPE html>
 <html lang="pt-BR" data-bs-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-  <title>Sistema Gestão Escolar</title>
-  <!-- Bootstrap 5 CSS -->
+  <title><%= typeof pageTitle !== 'undefined' && pageTitle ? pageTitle + ' · ' : '' %>EscolaOnline</title>
   <link rel="stylesheet" href="/css/bootstrap.min.css">
   <link rel="stylesheet" href="/css/bootstrap-icons.css">
   <link rel="stylesheet" href="/css/style.css">
+  <!-- Carregado no <head> para que os scripts das páginas já possam usar `bootstrap.*`. -->
+  <script src="/js/bootstrap.bundle.min.js"></script>
   <script>
     (function() {
       var theme = localStorage.getItem('theme') || 'light';
@@ -16,48 +25,91 @@
     })();
   </script>
 </head>
-<body>
+<body class="<%= loggedIn ? 'has-sidebar' : 'auth-page' %>">
 
-  <% if (typeof teacherName !== 'undefined' && teacherName) { %>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
-      <div class="container">
-        <a class="navbar-brand" href="/dashboard"><i class="bi bi-mortarboard-fill me-2"></i>EscolaOnline</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-          <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav me-auto">
-            <li class="nav-item">
-              <a class="nav-link" href="/dashboard">Turmas</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="/report">Relatório Geral</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="/reports/recuperacao">Recuperação</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="/settings">Configurações</a>
-            </li>
-          </ul>
-          <button id="themeToggle" class="btn btn-outline-light btn-sm me-2" title="Alternar modo escuro">
-            <i class="bi bi-sun-fill"></i>
-          </button>
-          <span class="navbar-text text-light me-3">
-            Olá, <%= teacherName %>
-            <% if (typeof role !== 'undefined' && role === 'secretaria') { %>
-              <span class="badge bg-warning text-dark ms-1">SECRETARIA</span>
-            <% } %>
-          </span>
-          <form action="/logout" method="POST" class="d-inline">
-            <button type="submit" class="btn btn-outline-light btn-sm">Sair</button>
-          </form>
+<% if (loggedIn) { %>
+  <!-- Barra superior (somente celular/tablet) -->
+  <header class="app-topbar d-lg-none">
+    <button class="btn btn-link text-white p-0 me-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Abrir menu">
+      <i class="bi bi-list fs-3"></i>
+    </button>
+    <a class="app-brand" href="/dashboard"><i class="bi bi-mortarboard-fill me-2"></i>EscolaOnline</a>
+  </header>
+
+  <!-- Menu lateral: fixo no computador, gaveta no celular -->
+  <aside class="app-sidebar offcanvas-lg offcanvas-start" id="appSidebar" tabindex="-1" aria-label="Menu principal">
+    <div class="sidebar-header">
+      <a class="app-brand" href="/dashboard"><i class="bi bi-mortarboard-fill me-2"></i>EscolaOnline</a>
+      <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="Fechar menu"></button>
+    </div>
+
+    <nav class="sidebar-body">
+      <ul class="sidebar-nav">
+        <li><a class="sidebar-link <%= isActive('/dashboard', true) ? 'active' : '' %>" href="/dashboard"><i class="bi bi-grid-1x2"></i><span>Painel</span></a></li>
+        <li><a class="sidebar-link <%= isActive('/report', true) ? 'active' : '' %>" href="/report"><i class="bi bi-bar-chart-line"></i><span>Relatório geral</span></a></li>
+        <li><a class="sidebar-link <%= isActive('/reports/recuperacao') ? 'active' : '' %>" href="/reports/recuperacao"><i class="bi bi-exclamation-triangle"></i><span>Recuperação</span></a></li>
+        <li>
+          <a class="sidebar-link <%= isActive('/arquivadas', true) ? 'active' : '' %>" href="/arquivadas">
+            <i class="bi bi-archive"></i><span>Arquivadas</span>
+            <% if (archived > 0) { %><span class="sidebar-count"><%= archived %></span><% } %>
+          </a>
+        </li>
+        <li><a class="sidebar-link <%= isActive('/settings') ? 'active' : '' %>" href="/settings"><i class="bi bi-gear"></i><span>Configurações</span></a></li>
+      </ul>
+
+      <% if (groups.length) { %>
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">Turmas</div>
+          <input type="search" class="form-control form-control-sm sidebar-search" placeholder="Buscar turma..." aria-label="Buscar turma" data-sidebar-search>
+          <% groups.forEach(function(g) { %>
+            <details class="sidebar-group" open>
+              <summary>
+                <span class="serie-dot" style="background: <%= g.color || 'var(--bs-secondary)' %>;"></span>
+                <%= g.name %>
+                <span class="sidebar-count ms-auto"><%= g.classes.length %></span>
+              </summary>
+              <ul class="sidebar-nav sidebar-classes">
+                <% g.classes.forEach(function(c) { %>
+                  <li data-search="<%= (c.name + ' ' + (c.subject || '') + ' ' + (c.Teacher ? c.Teacher.name : '')).toLowerCase() %>">
+                    <a class="sidebar-link sidebar-class <%= isActive('/classes/' + c.id) ? 'active' : '' %>" href="/classes/<%= c.id %>" title="<%= c.name %> – <%= c.subject || 'Sem disciplina' %>">
+                      <span class="text-truncate"><strong><%= c.name %></strong> · <%= c.subject || 'Sem disciplina' %></span>
+                      <% if (isSecretariaUser && c.Teacher) { %><small class="sidebar-meta text-truncate"><%= c.Teacher.name %></small><% } %>
+                    </a>
+                  </li>
+                <% }); %>
+              </ul>
+            </details>
+          <% }); %>
+        </div>
+      <% } %>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <div class="sidebar-avatar"><%= teacherName.trim().charAt(0).toUpperCase() %></div>
+        <div class="flex-grow-1 overflow-hidden">
+          <div class="text-truncate fw-semibold"><%= teacherName %></div>
+          <small class="sidebar-meta"><%= isSecretariaUser ? 'Secretaria' : 'Professor(a)' %></small>
         </div>
       </div>
-    </nav>
-  <% } %>
+      <div class="d-flex gap-2">
+        <button id="themeToggle" type="button" class="btn btn-sm btn-sidebar" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro">
+          <i class="bi bi-sun-fill"></i>
+        </button>
+        <form action="/logout" method="POST" class="flex-grow-1">
+          <button type="submit" class="btn btn-sm btn-sidebar w-100"><i class="bi bi-box-arrow-right me-1"></i>Sair</button>
+        </form>
+      </div>
+    </div>
+  </aside>
 
-  <div class="container">
+  <main class="app-main">
+    <div class="app-content">
+<% } else { %>
+  <main class="container">
+    <div>
+<% } %>
+
     <% if (typeof flash !== 'undefined' && flash) { %>
       <div class="alert alert-<%= flash.type %> alert-dismissible fade show" role="alert">
         <%= flash.text %>

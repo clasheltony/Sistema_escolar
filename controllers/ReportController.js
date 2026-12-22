@@ -21,10 +21,12 @@ async function calcBimesterDataBatch(studentIds, dateFilter = {}) {
 exports.getReport = async (req, res) => {
   const isSecretaria = req.session.role === 'secretaria';
 
-  const classes = await Class.findAll({
+  // Ativas primeiro (a primeira é a padrão); arquivadas no fim da lista.
+  const classes = (await Class.findAll({
     where: classScope(req),
-    include: [{ model: Teacher, attributes: ['name'] }]
-  });
+    include: [{ model: Teacher, attributes: ['name'] }],
+    order: [['name', 'ASC'], ['subject', 'ASC']]
+  })).sort((a, b) => Boolean(a.archivedAt) - Boolean(b.archivedAt));
 
   const selectedTeacherId = req.query.teacherId || '';
   const teachers = isSecretaria ? await Teacher.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']] }) : [];
@@ -99,6 +101,7 @@ exports.getReport = async (req, res) => {
   }
 
   res.render('report', {
+    pageTitle: 'Relatório geral',
     teacherName: req.session.teacherName,
     role: req.session.role,
     classes: filteredClasses,
@@ -118,9 +121,11 @@ exports.getRecuperacaoReport = async (req, res) => {
   const isSecretaria = req.session.role === 'secretaria';
   const teacherFilter = isSecretaria ? {} : { teacherId: req.session.teacherId };
 
+  // Recuperação considera só as turmas ativas (arquivadas são de anos anteriores).
   const classes = await Class.findAll({
-    where: teacherFilter,
-    include: [{ model: Teacher, attributes: ['name'] }]
+    where: { ...teacherFilter, archivedAt: null },
+    include: [{ model: Teacher, attributes: ['name'] }],
+    order: [['name', 'ASC'], ['subject', 'ASC']]
   });
 
   const selectedTeacherId = req.query.teacherId || '';
@@ -186,6 +191,7 @@ exports.getRecuperacaoReport = async (req, res) => {
   }
 
   res.render('recuperacao_report', {
+    pageTitle: 'Recuperação',
     teacherName: req.session.teacherName,
     role: req.session.role,
     classes: filteredClasses,

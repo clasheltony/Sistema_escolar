@@ -1,0 +1,64 @@
+<%- include('header') %>
+
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-archive me-2"></i>Turmas arquivadas</h1>
+    <p class="page-subtitle">Turmas de anos anteriores. Os dados ficam guardados e podem ser consultados ou restaurados.</p>
+  </div>
+  <a href="/dashboard" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Voltar ao painel</a>
+</div>
+
+<% if (classes.length === 0) { %>
+  <div class="card text-center p-5">
+    <div class="display-6 text-body-secondary mb-2"><i class="bi bi-archive"></i></div>
+    <h2 class="h5">Nenhuma turma arquivada</h2>
+    <p class="text-body-secondary mb-0">No fim do ano letivo, use <strong>⋯ → Arquivar</strong> no card da turma para tirá-la do painel sem perder o histórico.</p>
+  </div>
+<% } else { %>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Turma</th>
+            <th>Disciplina</th>
+            <th class="d-none d-md-table-cell">Série</th>
+            <% if (isSecretaria) { %><th class="d-none d-md-table-cell">Professor</th><% } %>
+            <th class="text-center d-none d-sm-table-cell">Alunos</th>
+            <th class="d-none d-lg-table-cell">Arquivada em</th>
+            <th class="text-end">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% classes.forEach(function(c) { %>
+            <% const serie = c.Turma && c.Turma.Serie; const label = c.name + ' – ' + (c.subject || 'sem disciplina'); %>
+            <tr>
+              <td class="fw-semibold"><a href="/classes/<%= c.id %>" class="text-reset"><%= c.name %></a></td>
+              <td><%= c.subject || '—' %></td>
+              <td class="d-none d-md-table-cell">
+                <% if (serie) { %>
+                  <span class="serie-dot me-1" style="background: <%= safeColor(serie.color) || 'var(--bs-secondary)' %>;"></span><%= serie.name %>
+                <% } else { %>—<% } %>
+              </td>
+              <% if (isSecretaria) { %><td class="d-none d-md-table-cell"><%= c.Teacher ? c.Teacher.name : '—' %></td><% } %>
+              <td class="text-center d-none d-sm-table-cell"><%= studentsByClass.get(c.id) || 0 %></td>
+              <td class="d-none d-lg-table-cell text-body-secondary"><%= c.archivedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) %></td>
+              <td class="text-end text-nowrap">
+                <a href="/report?classId=<%= c.id %>" class="btn btn-sm btn-outline-secondary" title="Relatório" aria-label="Relatório de <%= label %>"><i class="bi bi-bar-chart-line"></i></a>
+                <form action="/classes/<%= c.id %>/unarchive" method="POST" class="d-inline">
+                  <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-counterclockwise me-1"></i>Restaurar</button>
+                </form>
+                <form action="/classes/<%= c.id %>/delete" method="POST" class="d-inline" data-confirm="Excluir definitivamente <%= label %>? Todos os alunos, chamadas e notas desta turma serão apagados. Essa ação não pode ser desfeita." data-confirm-label="Excluir definitivamente">
+                  <input type="hidden" name="returnTo" value="/arquivadas">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir" aria-label="Excluir <%= label %>"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% } %>
+
+<%- include('footer') %>

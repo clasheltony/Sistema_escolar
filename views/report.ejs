@@ -1,8 +1,8 @@
 <%- include('header') %>
 
-<div class="mb-4 d-flex justify-content-between align-items-center">
-  <h2>Relatório Geral</h2>
-  <form action="/report" method="GET" class="d-flex w-75 justify-content-end flex-wrap gap-2">
+<div class="page-header">
+  <h1><i class="bi bi-bar-chart-line me-2"></i>Relatório geral</h1>
+  <form action="/report" method="GET" class="d-flex flex-grow-1 justify-content-lg-end flex-wrap gap-2">
     <% if (isSecretaria && teachers.length > 0) { %>
       <select name="teacherId" class="form-select w-auto" onchange="this.form.submit()">
         <option value="">Todos os professores</option>
@@ -11,10 +11,20 @@
         <% }); %>
       </select>
     <% } %>
-    <select name="classId" class="form-select me-2 w-50" onchange="this.form.submit()">
-      <% classes.forEach(function(c) { %>
-        <option value="<%= c.id %>" <%= (selectedClass && selectedClass.id === c.id) ? 'selected' : '' %>><%= c.name %></option>
+    <select name="classId" class="form-select w-auto" style="max-width: 100%;" onchange="this.form.submit()">
+      <% const optionFor = function(c) { return c.name + ' – ' + (c.subject || 'sem disciplina') + (isSecretaria && c.Teacher ? ' (' + c.Teacher.name + ')' : ''); }; %>
+      <% const activeClasses = classes.filter(function(c) { return !c.archivedAt; }); %>
+      <% const archivedClasses = classes.filter(function(c) { return c.archivedAt; }); %>
+      <% activeClasses.forEach(function(c) { %>
+        <option value="<%= c.id %>" <%= (selectedClass && selectedClass.id === c.id) ? 'selected' : '' %>><%= optionFor(c) %></option>
       <% }); %>
+      <% if (archivedClasses.length) { %>
+        <optgroup label="Arquivadas">
+          <% archivedClasses.forEach(function(c) { %>
+            <option value="<%= c.id %>" <%= (selectedClass && selectedClass.id === c.id) ? 'selected' : '' %>><%= optionFor(c) %></option>
+          <% }); %>
+        </optgroup>
+      <% } %>
       <% if (classes.length === 0) { %>
         <option value="">Nenhuma turma disponível</option>
       <% } %>

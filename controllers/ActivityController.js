@@ -64,7 +64,8 @@ exports.getActivities = async (req, res) => {
     order: [['date', 'DESC'], ['activityName', 'ASC'], ['studentId', 'ASC']]
   });
 
-  res.render('activities', { 
+  res.render('activities', {
+    pageTitle: `Notas e vistos · ${[classInfo.name, classInfo.subject].filter(Boolean).join(' – ')}`,
     classInfo, 
     students, 
     teacherName: req.session.teacherName,

@@ -277,3 +277,41 @@ test('todas as páginas principais carregam para o dono da turma', async () => {
   const report = await a.get(`/report?classId=${ids.classA}`);
   assert.match(report.body_, /Ana Aluna/);
 });
+
+// ---------------------------------------------------------------- arquivar
+
+test('arquivar: some do painel e do menu, aparece em Arquivadas e pode ser restaurada', async () => {
+  const a = new Browser(base);
+  await a.login('a@escola.test', 'senha-a-123');
+
+  let dashboard = await a.get('/dashboard');
+  assert.match(dashboard.body_, /href="\/classes\/[^"]+" class="stretched-link[^"]*">7A</);
+  assert.match(dashboard.body_, /alunos/);
+
+  const archive = await a.post(`/classes/${ids.classA}/archive`);
+  assert.equal(archive.status, 302);
+  assert.ok((await models.Class.findByPk(ids.classA)).archivedAt);
+
+  dashboard = await a.get('/dashboard');
+  assert.doesNotMatch(dashboard.body_, /class="stretched-link[^"]*">7A</, 'arquivada não aparece no painel');
+  assert.doesNotMatch(dashboard.body_, /sidebar-class[^"]*" href="\/classes\//, 'nem no menu lateral');
+
+  const archived = await a.get('/arquivadas');
+  assert.equal(archived.status, 200);
+  assert.match(archived.body_, /7A/);
+
+  // A turma arquivada continua acessível (consulta e relatório).
+  assert.equal((await a.get(`/classes/${ids.classA}`)).status, 200);
+  assert.match((await a.get(`/report?classId=${ids.classA}`)).body_, /optgroup label="Arquivadas"/);
+
+  await a.post(`/classes/${ids.classA}/unarchive`);
+  assert.equal((await models.Class.findByPk(ids.classA)).archivedAt, null);
+  assert.match((await a.get('/dashboard')).body_, /class="stretched-link[^"]*">7A</);
+});
+
+test('arquivar: professor B não arquiva a turma do A', async () => {
+  const b = new Browser(base);
+  await b.login('b@escola.test', 'senha-b-123');
+  assert.equal((await b.post(`/classes/${ids.classA}/archive`)).status, 404);
+  assert.equal((await models.Class.findByPk(ids.classA)).archivedAt, null);
+});

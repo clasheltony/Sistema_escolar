@@ -102,6 +102,7 @@ sistema_escolar/
 │   ├── auth.js               # Autenticação + escopo por professor (anti-IDOR)
 │   ├── csrf.js               # Token CSRF por sessão
 │   ├── errors.js             # 404 + tratador central de erros (página/JSON)
+│   ├── navigation.js         # Dados do menu lateral (turmas por série)
 │   ├── rateLimit.js          # Limite de tentativas (login, cadastro, senha)
 │   └── flash.js              # Mensagens temporárias (ex.: "senha alterada")
 │
@@ -109,6 +110,7 @@ sistema_escolar/
 │   ├── mailer.js             # Envio de e-mails (confirmação/redefinição de senha)
 │   ├── gradeRules.js         # Regras de avaliação: atividades, nota mínima, recuperação
 │   ├── reportMetrics.js      # Cálculo de médias e frequência
+│   ├── classStats.js         # Indicadores do painel (frequência, alunos em risco)
 │   └── bimesters.js          # Calendário de bimestres
 │
 ├── utils/
@@ -401,6 +403,14 @@ MAIL_FROM="Sistema Escolar <seuemailverificado@gmail.com>"
 
 ### Tema escuro
 Clique no ícone de sol/lua no navbar para alternar entre tema claro e escuro. A preferência fica salva no navegador.
+
+---
+
+## 🗂️ Painel, menu lateral e turmas arquivadas
+
+- **Menu lateral**: fixo no computador e em gaveta (botão ☰) no celular. Lista as turmas ativas agrupadas por série, com busca, e destaca a página atual. Os dados vêm do middleware `middleware/navigation.js`.
+- **Painel**: resumo no topo (turmas ativas, alunos ativos, turmas sem chamada hoje e alunos com frequência abaixo de 75%) e um card por turma com alunos ativos, frequência média no ano letivo, alunos abaixo de 75% e a situação da chamada do dia. Os indicadores são calculados em `services/classStats.js` com 3 consultas agregadas.
+- **Arquivar turma**: no card (⋯ → Arquivar) ou na página da turma. A turma sai do painel, do menu e do relatório de recuperação, mas **nenhum dado é apagado**: ela continua acessível em **Arquivadas** (consulta, relatório, restaurar ou excluir definitivamente) e aparece no relatório geral no grupo "Arquivadas".
 
 ---
 

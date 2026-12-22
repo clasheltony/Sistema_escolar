@@ -1,4 +1,6 @@
-const { Class, Student, Teacher, Turma, Serie, Attendance, Grade } = require('../models');
+const { Class, Student, Teacher, Turma, Serie, Attendance, Grade, sequelize } = require('../models');
+const { getClassStats, summarize, MIN_ATTENDANCE_RATE } = require('../services/classStats');
+const { groupBySerie } = require('../middleware/navigation');
 const { HttpError } = require('../utils/httpError');
 const { Op } = require('sequelize');
 const { classScope } = require('../middleware/auth');
@@ -26,27 +28,32 @@ const BASES_TECNICAS = ['Análises Clínicas', 'Informática'];
 exports.getDashboard = async (req, res) => {
   const isSecretaria = req.session.role === 'secretaria';
   const scope = classScope(req);
-  const teachers = isSecretaria
-    ? await Teacher.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']] })
-    : [];
-  const series = await Serie.findAll({ where: scope, order: [['name', 'ASC']] });
-  const turmas = await Turma.findAll({
-    where: scope,
-    include: [{ model: Serie, attributes: ['id', 'name', 'color'] }],
-    order: [['name', 'ASC']]
-  });
-  const classes = await Class.findAll({
-    where: scope,
-    include: [
-      { model: Teacher, attributes: ['name'] },
-      { model: Turma, attributes: ['id', 'name', 'serieId'] }
-    ],
-    order: [['name', 'ASC']]
-  });
+  const [teachers, series, turmas, classes] = await Promise.all([
+    isSecretaria ? Teacher.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']] }) : [],
+    Serie.findAll({ where: scope, order: [['name', 'ASC']] }),
+    Turma.findAll({
+      where: scope,
+      include: [{ model: Serie, attributes: ['id', 'name', 'color'] }],
+      order: [['name', 'ASC']]
+    }),
+    Class.findAll({
+      where: { ...scope, archivedAt: null },
+      include: [
+        { model: Teacher, attributes: ['name'] },
+        { model: Turma, attributes: ['id', 'name', 'serieId'], include: [{ model: Serie, attributes: ['id', 'name', 'color'] }] }
+      ],
+      order: [['name', 'ASC'], ['subject', 'ASC']]
+    })
+  ]);
+
+  const stats = await getClassStats(sequelize, classes.map(c => c.id));
 
   res.render('dashboard', {
-    teacherName: req.session.teacherName,
-    role: req.session.role,
+    pageTitle: 'Minhas turmas',
+    groups: groupBySerie(classes),
+    stats,
+    summary: summarize(stats),
+    minAttendanceRate: MIN_ATTENDANCE_RATE,
     classes,
     teachers,
     series,
@@ -55,6 +62,49 @@ exports.getDashboard = async (req, res) => {
     basesTecnicas: BASES_TECNICAS,
     isSecretaria
   });
+};
+
+// Lista as turmas arquivadas (com opção de restaurar ou excluir).
+exports.getArchived = async (req, res) => {
+  const classes = await Class.findAll({
+    where: { ...classScope(req), archivedAt: { [Op.ne]: null } },
+    include: [
+      { model: Teacher, attributes: ['name'] },
+      { model: Turma, attributes: ['id', 'name'], include: [{ model: Serie, attributes: ['id', 'name', 'color'] }] }
+    ],
+    order: [['archivedAt', 'DESC'], ['name', 'ASC']]
+  });
+  const studentCounts = await Student.count({
+    where: { classId: classes.map(c => c.id) },
+    group: ['classId']
+  });
+  const studentsByClass = new Map(studentCounts.map(row => [row.classId, Number(row.count)]));
+
+  res.render('archived', {
+    pageTitle: 'Turmas arquivadas',
+    classes,
+    studentsByClass,
+    isSecretaria: req.session.role === 'secretaria'
+  });
+};
+
+// Para onde voltar depois de arquivar/restaurar (só caminhos internos).
+function safeReturnTo(value, fallback) {
+  return typeof value === 'string' && /^\/(?!\/)/.test(value) ? value : fallback;
+}
+
+exports.archiveClass = async (req, res) => {
+  await req.classInfo.update({ archivedAt: new Date() });
+  const label = [req.classInfo.name, req.classInfo.subject].filter(Boolean).join(' – ');
+  req.session.flash = { type: 'success', text: `${label} foi arquivada. Você pode restaurá-la em "Arquivadas".` };
+  res.redirect(safeReturnTo(req.body.returnTo, '/dashboard'));
+};
+
+exports.unarchiveClass = async (req, res) => {
+  await req.classInfo.update({ archivedAt: null });
+  const label = [req.classInfo.name, req.classInfo.subject].filter(Boolean).join(' – ');
+  req.session.flash = { type: 'success', text: `${label} foi restaurada e voltou para o painel.` };
+  res.redirect(safeReturnTo(req.body.returnTo, '/arquivadas'));
 };
 
 exports.createClass = async (req, res) => {
@@ -75,7 +125,9 @@ exports.deleteClass = async (req, res) => {
   await Attendance.destroy({ where: { classId: id } });
   await Student.destroy({ where: { classId: id } });
   await Class.destroy({ where: { id } });
-  res.redirect('/dashboard');
+  const label = [req.classInfo.name, req.classInfo.subject].filter(Boolean).join(' – ');
+  req.session.flash = { type: 'success', text: `${label} foi excluída.` };
+  res.redirect(safeReturnTo(req.body.returnTo, '/dashboard'));
 };
 
 exports.updateClass = async (req, res) => {
@@ -146,11 +198,12 @@ exports.getClassDetails = async (req, res) => {
   });
 
   const otherClasses = await Class.findAll({
-    where: { id: { [Op.ne]: id }, ...classScope(req) },
-    order: [['name', 'ASC']]
+    where: { id: { [Op.ne]: id }, archivedAt: null, ...classScope(req) },
+    order: [['name', 'ASC'], ['subject', 'ASC']]
   });
 
-  res.render('class_details', { classInfo, students, otherClasses, teacherName: req.session.teacherName, role: req.session.role });
+  const pageTitle = [classInfo.name, classInfo.subject].filter(Boolean).join(' – ');
+  res.render('class_details', { pageTitle, classInfo, students, otherClasses });
 };
 
 exports.createTurma = async (req, res) => {

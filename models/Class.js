@@ -24,6 +24,11 @@ module.exports = (sequelize, DataTypes) => {
     teacherId: {
       type: DataTypes.UUID,
       allowNull: true
+    },
+    // Turmas de anos anteriores: somem do painel/menu, mas os dados ficam.
+    archivedAt: {
+      type: DataTypes.DATE,
+      allowNull: true
     }
   });
   return Class;

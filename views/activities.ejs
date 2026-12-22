@@ -28,13 +28,18 @@
   }
 </style>
 
-<div class="mb-4">
-  <a href="/dashboard" class="btn btn-link text-decoration-none p-0 mb-2"><i class="bi bi-arrow-left"></i> Voltar</a>
-  <h2>Atividades e Chamada: <%= classInfo.name %>
-    <% if (classInfo.subject) { %><span class="badge bg-secondary fs-6"><%= classInfo.subject %></span><% } %>
-    <% if (classInfo.baseTecnica) { %><span class="badge bg-info fs-6"><%= classInfo.baseTecnica %></span><% } %>
-  </h2>
+<div class="page-header">
+  <div>
+    <a href="/classes/<%= classInfo.id %>" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> <%= classInfo.name %></a>
+    <h1 class="mt-1">Notas e vistos <span class="text-body-secondary fw-normal">· <%= classInfo.name %> – <%= classInfo.subject || 'sem disciplina' %></span></h1>
+    <% if (classInfo.baseTecnica) { %><span class="badge text-bg-info mt-1"><%= classInfo.baseTecnica %></span><% } %>
+  </div>
+  <a href="/report?classId=<%= classInfo.id %>" class="btn btn-outline-secondary"><i class="bi bi-bar-chart-line me-1"></i>Relatório</a>
 </div>
+
+<% if (classInfo.archivedAt) { %>
+  <div class="alert alert-secondary"><i class="bi bi-archive me-2"></i>Esta turma está arquivada.</div>
+<% } %>
 
 <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
   <li class="nav-item" role="presentation">

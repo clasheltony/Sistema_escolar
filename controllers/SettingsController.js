@@ -19,7 +19,7 @@ exports.getSettings = async (req, res) => {
 
   bimesters = dedupeBimesters(bimesters);
 
-  res.render('settings', { teacherName: req.session.teacherName, role: req.session.role, bimesters, teachers, selectedTeacherId, isSecretaria });
+  res.render('settings', { pageTitle: 'Configurações', teacherName: req.session.teacherName, role: req.session.role, bimesters, teachers, selectedTeacherId, isSecretaria });
 };
 
 exports.updatePassword = async (req, res) => {

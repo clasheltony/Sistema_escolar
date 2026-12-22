@@ -1,6 +1,23 @@
+    </div>
+  </main>
+
+  <!-- Janela de confirmação usada por <form data-confirm="..."> -->
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title" id="confirmModalTitle"><i class="bi bi-question-circle text-warning me-2"></i>Confirmar ação</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body" id="confirmModalMessage"></div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="confirmModalOk">Confirmar</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script src="/js/bootstrap.bundle.min.js"></script>
   <script>
     // Proteção CSRF: todo formulário POST leva o token da sessão.
     (function() {
@@ -21,36 +38,75 @@
       // Cobre também formulários criados/alterados depois do carregamento.
       document.addEventListener('submit', function(e) { addToken(e.target); }, true);
       window.csrfToken = token;
+      window.addCsrfToken = addToken;
     })();
 
     // Confirmação antes de enviar: <form data-confirm="Mensagem">.
-    // A mensagem fica num atributo (texto puro), nunca dentro de código JS.
-    document.addEventListener('submit', function(e) {
-      var message = e.target.getAttribute('data-confirm');
-      if (message && !window.confirm(message)) {
+    // A mensagem fica num atributo (texto puro, exibido com textContent),
+    // nunca dentro de código JS. data-confirm-label muda o texto do botão.
+    (function() {
+      var modalEl = document.getElementById('confirmModal');
+      var modal = null;
+      var pendingForm = null;
+      document.getElementById('confirmModalOk').addEventListener('click', function() {
+        if (!pendingForm) return;
+        var form = pendingForm;
+        pendingForm = null;
+        window.addCsrfToken(form);
+        form.submit(); // não dispara 'submit' de novo
+      });
+      document.addEventListener('submit', function(e) {
+        var form = e.target;
+        var message = form.getAttribute('data-confirm');
+        if (!message) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-      }
-    }, true);
-  </script>
-  <script>
-    // Theme toggle
-    var toggle = document.getElementById('themeToggle');
-    if (toggle) {
+        pendingForm = form;
+        document.getElementById('confirmModalMessage').textContent = message;
+        var ok = document.getElementById('confirmModalOk');
+        ok.textContent = form.getAttribute('data-confirm-label') || 'Confirmar';
+        ok.className = 'btn ' + (form.getAttribute('data-confirm-style') || 'btn-danger');
+        modal = modal || new bootstrap.Modal(modalEl);
+        modal.show();
+      }, true);
+    })();
+
+    // Busca de turmas no menu lateral.
+    (function() {
+      var input = document.querySelector('[data-sidebar-search]');
+      if (!input) return;
+      input.addEventListener('input', function() {
+        var term = input.value.trim().toLowerCase();
+        document.querySelectorAll('.sidebar-group').forEach(function(group) {
+          var visible = 0;
+          group.querySelectorAll('li[data-search]').forEach(function(li) {
+            var match = !term || li.getAttribute('data-search').indexOf(term) !== -1;
+            li.hidden = !match;
+            if (match) visible++;
+          });
+          group.hidden = visible === 0;
+          if (term) group.open = true;
+        });
+      });
+    })();
+
+    // Tema claro/escuro.
+    (function() {
+      var toggle = document.getElementById('themeToggle');
+      if (!toggle) return;
       var html = document.documentElement;
       var icon = toggle.querySelector('i');
       function updateIcon() {
         icon.className = html.getAttribute('data-bs-theme') === 'dark' ? 'bi bi-moon-fill' : 'bi bi-sun-fill';
       }
       toggle.addEventListener('click', function() {
-        var current = html.getAttribute('data-bs-theme');
-        var next = current === 'dark' ? 'light' : 'dark';
+        var next = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
         html.setAttribute('data-bs-theme', next);
         localStorage.setItem('theme', next);
         updateIcon();
       });
       updateIcon();
-    }
+    })();
   </script>
 </body>
 </html>

@@ -1,82 +1,181 @@
 <%- include('header') %>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h2 class="mb-0">Todas as Turmas</h2>
-  <div class="d-flex gap-2">
-    <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#newSerieModal">
-      <i class="bi bi-palette"></i> Nova Série
-    </button>
-    <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newTurmaModal">
-      <i class="bi bi-plus-circle"></i> Cadastrar Turma
-    </button>
-    <button class="btn btn-outline-info" data-bs-toggle="modal" data-bs-target="#manageTurmasModal">
-      <i class="bi bi-gear"></i> Gerenciar Turmas
-    </button>
+<%
+  const fmtDate = function(iso) { return iso ? iso.split('-').reverse().slice(0, 2).join('/') : null; };
+  const pct = function(rate) { return rate === null ? '—' : Math.round(rate * 100) + '%'; };
+%>
+
+<div class="page-header">
+  <div>
+    <h1><%= isSecretaria ? 'Todas as turmas' : 'Minhas turmas' %></h1>
+    <p class="page-subtitle"><%= todayISO().split('-').reverse().join('/') %> · visão geral das turmas ativas</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-diagram-3 me-1"></i> Organizar
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#newSerieModal"><i class="bi bi-palette me-2"></i>Nova série</button></li>
+        <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#newTurmaModal"><i class="bi bi-collection me-2"></i>Cadastrar turma (sem disciplina)</button></li>
+        <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#manageTurmasModal"><i class="bi bi-sliders me-2"></i>Gerenciar turmas e séries</button></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="/arquivadas"><i class="bi bi-archive me-2"></i>Ver turmas arquivadas</a></li>
+      </ul>
+    </div>
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newClassModal">
-      <i class="bi bi-plus-circle"></i> Nova Turma (com Disciplina)
+      <i class="bi bi-plus-lg me-1"></i> Nova turma
     </button>
   </div>
 </div>
 
-<ul class="nav nav-tabs mb-4" id="serieTabs">
-  <li class="nav-item">
-    <button class="nav-link active" data-serie="all" onclick="filterBySerie('all')">
-      Todas
-    </button>
-  </li>
-  <% series.forEach(function(s) { %>
-    <% const serieColor = safeColor(s.color); %>
-    <li class="nav-item d-flex align-items-center">
-      <button type="button" class="nav-link d-flex align-items-center gap-1" data-serie="<%= s.id %>" onclick="filterBySerie(this.dataset.serie)" style="border-bottom-color: <%= serieColor || '#dee2e6' %>;">
-        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:<%= serieColor || '#6c757d' %>;"></span>
-        <%= s.name %>
-      </button>
-      <form action="/series/<%= s.id %>/delete" method="POST" class="d-inline ms-1" data-confirm="Excluir série <%= s.name %>?">
-        <button type="submit" class="btn btn-sm p-0 text-danger" title="Excluir série" aria-label="Excluir série <%= s.name %>"><i class="bi bi-x-circle"></i></button>
-      </form>
-    </li>
-  <% }); %>
-</ul>
+<!-- Resumo -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card">
+      <div class="stat-icon bg-primary-subtle text-primary-emphasis"><i class="bi bi-easel2"></i></div>
+      <div><div class="stat-value"><%= summary.classes %></div><div class="stat-label">Turmas ativas</div></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card">
+      <div class="stat-icon bg-success-subtle text-success-emphasis"><i class="bi bi-people"></i></div>
+      <div><div class="stat-value"><%= summary.activeStudents %></div><div class="stat-label">Alunos ativos</div></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card">
+      <div class="stat-icon bg-info-subtle text-info-emphasis"><i class="bi bi-clipboard-check"></i></div>
+      <div><div class="stat-value"><%= summary.pendingToday %></div><div class="stat-label">Sem chamada hoje</div></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card">
+      <div class="stat-icon <%= summary.studentsAtRisk ? 'bg-warning-subtle text-warning-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' %>"><i class="bi bi-exclamation-triangle"></i></div>
+      <div><div class="stat-value"><%= summary.studentsAtRisk %></div><div class="stat-label">Alunos com frequência &lt; <%= Math.round(minAttendanceRate * 100) %>%</div></div>
+    </div>
+  </div>
+</div>
 
-<div class="row" id="classCardsContainer">
-  <% if (classes.length > 0) { %>
-    <% classes.forEach(function(c) { %>
-      <div class="col-md-4 mb-4 class-card" data-serie="<%= c.Turma ? c.Turma.serieId : '' %>">
-        <div class="card h-100">
-          <div class="card-body">
-            <h5 class="card-title"><%= c.name %></h5>
-            <h6 class="card-subtitle mb-2 text-muted"><%= c.subject || 'Sem disciplina' %></h6>
-            <% if (c.baseTecnica) { %>
-              <span class="badge bg-info"><%= c.baseTecnica %></span>
-            <% } %>
-            <% if (isSecretaria && c.Teacher) { %>
-              <span class="badge bg-secondary"><%= c.Teacher.name %></span>
-            <% } %>
-          </div>
-          <div class="card-footer bg-white border-top-0">
-            <div class="d-grid gap-2 mb-2">
-              <a href="/classes/<%= c.id %>" class="btn btn-primary">
-                <i class="bi bi-clipboard-check me-1"></i> Fazer Chamada
-              </a>
-            </div>
-            <div class="d-flex justify-content-between align-items-center">
-              <div class="btn-group">
-                <a href="/classes/<%= c.id %>" class="btn btn-outline-primary btn-sm">Alunos</a>
-                <a href="/classes/<%= c.id %>/activities" class="btn btn-outline-success btn-sm">Atividades</a>
-                <a href="/report?classId=<%= c.id %>" class="btn btn-outline-info btn-sm">Relatório</a>
+<% if (classes.length > 0) { %>
+  <!-- Filtros -->
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <div class="input-group" style="max-width: 320px;">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="search" class="form-control" id="classSearch" placeholder="Buscar por turma, disciplina..." aria-label="Buscar turmas">
+    </div>
+    <div class="btn-group flex-wrap" role="group" aria-label="Filtrar por série" id="serieFilter">
+      <button type="button" class="btn btn-sm btn-outline-secondary active" data-serie="all">Todas</button>
+      <% groups.forEach(function(g) { %>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-serie="<%= g.id %>">
+          <span class="serie-dot me-1" style="background: <%= g.color || 'var(--bs-secondary)' %>;"></span><%= g.name %>
+        </button>
+      <% }); %>
+    </div>
+  </div>
+
+  <% groups.forEach(function(g) { %>
+    <section class="serie-section" data-serie="<%= g.id %>">
+      <h2 class="serie-heading">
+        <span class="serie-dot" style="background: <%= g.color || 'var(--bs-secondary)' %>;"></span>
+        <%= g.name %>
+        <span class="badge rounded-pill text-bg-light border fw-normal"><%= g.classes.length %></span>
+      </h2>
+      <div class="row g-3">
+        <% g.classes.forEach(function(c) { %>
+          <% const st = stats.get(c.id); const label = c.name + ' – ' + (c.subject || 'sem disciplina'); %>
+          <div class="col-sm-6 col-xxl-4 class-col" data-search="<%= (c.name + ' ' + (c.subject || '') + ' ' + (c.baseTecnica || '') + ' ' + (c.Teacher ? c.Teacher.name : '')).toLowerCase() %>">
+            <div class="card class-card" style="--serie-color: <%= g.color || 'var(--bs-secondary-bg)' %>;">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div class="overflow-hidden">
+                    <h3 class="card-title text-truncate">
+                      <a href="/classes/<%= c.id %>" class="stretched-link text-reset text-decoration-none"><%= c.name %></a>
+                    </h3>
+                    <div class="text-body-secondary text-truncate"><%= c.subject || 'Sem disciplina' %></div>
+                  </div>
+                  <div class="dropdown card-actions">
+                    <button class="btn btn-sm btn-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mais ações para <%= label %>">
+                      <i class="bi bi-three-dots-vertical"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                      <li><a class="dropdown-item" href="/classes/<%= c.id %>/activities"><i class="bi bi-journal-check me-2"></i>Notas e vistos</a></li>
+                      <li><a class="dropdown-item" href="/report?classId=<%= c.id %>"><i class="bi bi-bar-chart-line me-2"></i>Relatório</a></li>
+                      <li><hr class="dropdown-divider"></li>
+                      <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editClassModal<%= c.id %>"><i class="bi bi-pencil me-2"></i>Editar</button></li>
+                      <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#duplicateClassModal<%= c.id %>"><i class="bi bi-files me-2"></i>Duplicar</button></li>
+                      <li>
+                        <form action="/classes/<%= c.id %>/archive" method="POST" data-confirm="Arquivar <%= label %>? Ela sai do painel e do menu, mas todos os dados são mantidos e você pode restaurá-la quando quiser." data-confirm-label="Arquivar" data-confirm-style="btn-primary">
+                          <button type="submit" class="dropdown-item"><i class="bi bi-archive me-2"></i>Arquivar</button>
+                        </form>
+                      </li>
+                      <li><hr class="dropdown-divider"></li>
+                      <li>
+                        <form action="/classes/<%= c.id %>/delete" method="POST" data-confirm="Excluir <%= label %>? Todos os alunos, chamadas e notas desta turma serão apagados. Essa ação não pode ser desfeita. (Para guardar o histórico, use Arquivar.)" data-confirm-label="Excluir definitivamente">
+                          <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Excluir</button>
+                        </form>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-1 mt-2">
+                  <% if (c.baseTecnica) { %><span class="badge text-bg-info"><%= c.baseTecnica %></span><% } %>
+                  <% if (isSecretaria && c.Teacher) { %><span class="badge text-bg-secondary"><i class="bi bi-person me-1"></i><%= c.Teacher.name %></span><% } %>
+                </div>
+
+                <div class="class-metrics">
+                  <div class="class-metric">
+                    <strong><%= st.activeStudents %></strong>
+                    <small>alunos</small>
+                  </div>
+                  <div class="class-metric">
+                    <strong class="<%= st.attendanceRate !== null && st.attendanceRate < minAttendanceRate ? 'text-danger' : '' %>"><%= pct(st.attendanceRate) %></strong>
+                    <small>frequência</small>
+                  </div>
+                  <div class="class-metric">
+                    <strong class="<%= st.studentsAtRisk ? 'text-warning-emphasis-strong' : '' %>"><%= st.studentsAtRisk %></strong>
+                    <small>abaixo de <%= Math.round(minAttendanceRate * 100) %>%</small>
+                  </div>
+                </div>
               </div>
-              <div class="d-flex gap-1">
-                <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#duplicateClassModal<%= c.id %>" title="Duplicar Turma"><i class="bi bi-files"></i></button>
-                <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#editClassModal<%= c.id %>"><i class="bi bi-pencil"></i></button>
-                <form action="/classes/<%= c.id %>/delete" method="POST" class="d-inline" data-confirm="Excluir <%= c.name %> – <%= c.subject || 'sem disciplina' %>? Todos os alunos, chamadas e notas desta turma serão apagados. Essa ação não pode ser desfeita.">
-                  <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
-                </form>
+
+              <div class="card-footer bg-transparent border-0 pt-0 pb-3 px-3 d-flex align-items-center justify-content-between gap-2 card-actions">
+                <small class="text-body-secondary">
+                  <% if (st.attendanceToday) { %>
+                    <i class="bi bi-check-circle-fill text-success me-1"></i>Chamada de hoje feita
+                  <% } else if (st.lastAttendance) { %>
+                    <i class="bi bi-clock-history me-1"></i>Última chamada: <%= fmtDate(st.lastAttendance) %>
+                  <% } else { %>
+                    <i class="bi bi-dash-circle me-1"></i>Nenhuma chamada ainda
+                  <% } %>
+                </small>
+                <a href="/classes/<%= c.id %>" class="btn btn-sm <%= st.attendanceToday ? 'btn-outline-primary' : 'btn-primary' %>">
+                  <i class="bi bi-clipboard-check me-1"></i><%= st.attendanceToday ? 'Abrir' : 'Fazer chamada' %>
+                </a>
               </div>
             </div>
           </div>
-        </div>
+        <% }); %>
       </div>
+    </section>
+  <% }); %>
 
+  <p class="text-center text-body-secondary mt-4 d-none" id="noResults">Nenhuma turma encontrada para essa busca.</p>
+<% } else { %>
+  <div class="card text-center p-5">
+    <div class="display-6 text-body-secondary mb-2"><i class="bi bi-easel2"></i></div>
+    <h2 class="h5">Nenhuma turma ativa</h2>
+    <p class="text-body-secondary">Crie sua primeira turma para começar a fazer chamadas e lançar notas.</p>
+    <div class="d-flex justify-content-center gap-2">
+      <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newClassModal"><i class="bi bi-plus-lg me-1"></i>Nova turma</button>
+      <% if (archivedCount > 0) { %><a class="btn btn-outline-secondary" href="/arquivadas"><i class="bi bi-archive me-1"></i>Ver arquivadas</a><% } %>
+    </div>
+  </div>
+<% } %>
+
+<!-- Janelas de edição/duplicação de cada turma -->
+<% classes.forEach(function(c) { %>
       <div class="modal fade" id="editClassModal<%= c.id %>" tabindex="-1">
         <div class="modal-dialog">
           <div class="modal-content">
@@ -168,11 +267,7 @@
           </div>
         </div>
       </div>
-    <% }); %>
-  <% } else { %>
-    <div class="col"><p class="text-muted">Nenhuma turma cadastrada.</p></div>
-  <% } %>
-</div>
+<% }); %>
 
 <div class="modal fade" id="newSerieModal" tabindex="-1">
   <div class="modal-dialog">
@@ -282,11 +377,29 @@
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Gerenciar Turmas</h5>
+        <h5 class="modal-title">Gerenciar turmas e séries</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <p class="text-muted">Atribua cada turma a uma série para organizar o dashboard.</p>
+        <h6 class="fw-bold">Séries</h6>
+        <% if (series.length > 0) { %>
+          <div class="d-flex flex-wrap gap-2 mb-4">
+            <% series.forEach(function(s) { %>
+              <span class="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-2 py-2 px-3">
+                <span class="serie-dot" style="background: <%= safeColor(s.color) || 'var(--bs-secondary)' %>;"></span>
+                <%= s.name %>
+                <form action="/series/<%= s.id %>/delete" method="POST" class="d-inline" data-confirm="Excluir a série <%= s.name %>? (Só é possível se nenhuma turma estiver vinculada a ela.)" data-confirm-label="Excluir série">
+                  <button type="submit" class="btn btn-link btn-sm p-0 text-danger" aria-label="Excluir série <%= s.name %>"><i class="bi bi-x-circle"></i></button>
+                </form>
+              </span>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <p class="text-muted small mb-4">Nenhuma série cadastrada. Use "Organizar → Nova série".</p>
+        <% } %>
+
+        <h6 class="fw-bold">Turmas</h6>
+        <p class="text-muted small">Atribua cada turma a uma série para organizar o painel e o menu lateral.</p>
         <div class="table-responsive">
           <table class="table">
             <thead class="table-light">
@@ -338,20 +451,39 @@
 </div>
 
 <script>
-function filterBySerie(serieId) {
-  document.querySelectorAll('#serieTabs .nav-link').forEach(function(tab) {
-    tab.classList.remove('active');
-  });
-  document.querySelector('#serieTabs .nav-link[data-serie="' + serieId + '"]').classList.add('active');
+  // Busca e filtro por série no painel.
+  (function() {
+    var search = document.getElementById('classSearch');
+    var filter = document.getElementById('serieFilter');
+    if (!search || !filter) return;
+    var currentSerie = 'all';
 
-  document.querySelectorAll('.class-card').forEach(function(card) {
-    if (serieId === 'all') {
-      card.style.display = '';
-    } else {
-      card.style.display = card.dataset.serie === serieId ? '' : 'none';
+    function apply() {
+      var term = search.value.trim().toLowerCase();
+      var anyVisible = false;
+      document.querySelectorAll('.serie-section').forEach(function(section) {
+        var serieMatch = currentSerie === 'all' || section.getAttribute('data-serie') === currentSerie;
+        var visibleCards = 0;
+        section.querySelectorAll('.class-col').forEach(function(col) {
+          var show = serieMatch && (!term || col.getAttribute('data-search').indexOf(term) !== -1);
+          col.hidden = !show;
+          if (show) visibleCards++;
+        });
+        section.hidden = visibleCards === 0;
+        if (visibleCards) anyVisible = true;
+      });
+      document.getElementById('noResults').classList.toggle('d-none', anyVisible);
     }
-  });
-}
+
+    search.addEventListener('input', apply);
+    filter.addEventListener('click', function(e) {
+      var button = e.target.closest('[data-serie]');
+      if (!button) return;
+      filter.querySelectorAll('[data-serie]').forEach(function(b) { b.classList.toggle('active', b === button); });
+      currentSerie = button.getAttribute('data-serie');
+      apply();
+    });
+  })();
 </script>
 
 <%- include('footer') %>
