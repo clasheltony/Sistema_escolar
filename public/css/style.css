@@ -271,14 +271,22 @@ body { background-color: var(--app-bg); }
 
 .class-card {
   position: relative;
+  z-index: 0;
   height: 100%;
   border-top: 4px solid var(--serie-color, var(--bs-secondary-bg));
   transition: box-shadow .15s, transform .15s;
 }
-.class-card:hover { box-shadow: var(--app-card-shadow-hover); transform: translateY(-1px); }
+.class-card:hover { box-shadow: var(--app-card-shadow-hover); }
+/* Card com o menu ⋯ aberto fica à frente dos vizinhos (senão o menu passa
+   por baixo do botão "Fazer chamada" do card seguinte). */
+.class-card.dropdown-open,
+.class-card:has(.dropdown-menu.show) { z-index: 1050; }
 .class-card .card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: .1rem; }
 .class-card .stretched-link::after { z-index: 1; }
 .class-card .card-actions { position: relative; z-index: 2; }
+/* O menu ⋯ (no topo do card) precisa ficar acima do rodapé do próprio card,
+   que também é .card-actions e vem depois no HTML. */
+.class-card .dropdown.card-actions { z-index: 3; }
 
 .class-metrics {
   display: grid;

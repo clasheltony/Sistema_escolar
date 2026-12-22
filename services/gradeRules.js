@@ -20,8 +20,13 @@ const CATEGORY_BY_ACTIVITY = Object.freeze({
   [ACTIVITY.RECUPERACAO]: 'recuperacao'
 });
 
-// Nota mínima (após arredondamento) para não ficar em recuperação na AVI.
+// Nota mínima (após arredondamento) para aprovação e para não ficar em
+// recuperação na AVI.
 const PASSING_GRADE = 6;
+
+// Frequência mínima esperada (75% das aulas). Abaixo disso o aluno é marcado
+// como INFREQUENTE — um alerta, que NÃO reprova: a aprovação depende só da nota.
+const MIN_ATTENDANCE_RATE = 0.75;
 
 function categoryOf(activityName) {
   return CATEGORY_BY_ACTIVITY[activityName] || null;
@@ -48,4 +53,23 @@ function needsRecuperacao(grades) {
   return (notaAVI !== null && notaAVI < PASSING_GRADE) || hasRecuperacao;
 }
 
-module.exports = { ACTIVITY, NOTA_ACTIVITIES, PASSING_GRADE, categoryOf, needsRecuperacao };
+// Situação do aluno no período.
+//   average:           média (bimestral ou semestral)
+//   attendancePercent: frequência em % (0–100)
+//   totalClasses:      aulas registradas no período (sem aulas, não há como
+//                      ser infrequente)
+function studentStatus({ average, attendancePercent, totalClasses }) {
+  const approved = Number(average) >= PASSING_GRADE;
+  const infrequent = totalClasses > 0 && Number(attendancePercent) < MIN_ATTENDANCE_RATE * 100;
+  return { approved, infrequent };
+}
+
+module.exports = {
+  ACTIVITY,
+  NOTA_ACTIVITIES,
+  PASSING_GRADE,
+  MIN_ATTENDANCE_RATE,
+  categoryOf,
+  needsRecuperacao,
+  studentStatus
+};

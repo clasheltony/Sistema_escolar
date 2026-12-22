@@ -52,7 +52,7 @@
   <div class="col-6 col-xl-3">
     <div class="card stat-card">
       <div class="stat-icon <%= summary.studentsAtRisk ? 'bg-warning-subtle text-warning-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' %>"><i class="bi bi-exclamation-triangle"></i></div>
-      <div><div class="stat-value"><%= summary.studentsAtRisk %></div><div class="stat-label">Alunos com frequência &lt; <%= Math.round(minAttendanceRate * 100) %>%</div></div>
+      <div><div class="stat-value"><%= summary.studentsAtRisk %></div><div class="stat-label">Alunos infrequentes (&lt; <%= Math.round(minAttendanceRate * 100) %>%)</div></div>
     </div>
   </div>
 </div>
@@ -130,12 +130,12 @@
                     <small>alunos</small>
                   </div>
                   <div class="class-metric">
-                    <strong class="<%= st.attendanceRate !== null && st.attendanceRate < minAttendanceRate ? 'text-danger' : '' %>"><%= pct(st.attendanceRate) %></strong>
+                    <strong class="<%= st.attendanceRate !== null && st.attendanceRate < minAttendanceRate ? 'text-warning-emphasis-strong' : '' %>"><%= pct(st.attendanceRate) %></strong>
                     <small>frequência</small>
                   </div>
                   <div class="class-metric">
                     <strong class="<%= st.studentsAtRisk ? 'text-warning-emphasis-strong' : '' %>"><%= st.studentsAtRisk %></strong>
-                    <small>abaixo de <%= Math.round(minAttendanceRate * 100) %>%</small>
+                    <small title="Frequência abaixo de <%= Math.round(minAttendanceRate * 100) %>% (não reprova)">infrequentes</small>
                   </div>
                 </div>
               </div>
@@ -451,6 +451,16 @@
 </div>
 
 <script>
+  // Navegadores sem :has(): traz para frente o card com o menu ⋯ aberto.
+  document.addEventListener('show.bs.dropdown', function(e) {
+    var card = e.target.closest('.class-card');
+    if (card) card.classList.add('dropdown-open');
+  });
+  document.addEventListener('hidden.bs.dropdown', function(e) {
+    var card = e.target.closest('.class-card');
+    if (card) card.classList.remove('dropdown-open');
+  });
+
   // Busca e filtro por série no painel.
   (function() {
     var search = document.getElementById('classSearch');

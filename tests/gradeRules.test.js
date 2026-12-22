@@ -23,3 +23,16 @@ test('recuperação: sem AVI e sem Recuperação, o aluno não aparece', () => {
   assert.equal(needsRecuperacao([]), false);
   assert.equal(needsRecuperacao([nota(ACTIVITY.PRATICA, 2), { type: 'Visto', activityName: 'Tarefa', status: false }]), false);
 });
+
+const { studentStatus } = require('../services/gradeRules');
+
+test('aprovação depende só da nota; frequência baixa marca infrequente sem reprovar', () => {
+  assert.deepEqual(studentStatus({ average: 7, attendancePercent: 50, totalClasses: 20 }), { approved: true, infrequent: true });
+  assert.deepEqual(studentStatus({ average: 5, attendancePercent: 100, totalClasses: 20 }), { approved: false, infrequent: false });
+  assert.deepEqual(studentStatus({ average: 6, attendancePercent: '75.00', totalClasses: 20 }), { approved: true, infrequent: false });
+  assert.equal(studentStatus({ average: 6, attendancePercent: '74.99', totalClasses: 20 }).infrequent, true);
+});
+
+test('sem aulas registradas no período o aluno não é marcado como infrequente', () => {
+  assert.equal(studentStatus({ average: 8, attendancePercent: 0, totalClasses: 0 }).infrequent, false);
+});

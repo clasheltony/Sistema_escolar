@@ -1,8 +1,6 @@
 const { QueryTypes } = require('sequelize');
 const { todayISO } = require('../utils/dates');
-
-// Frequência mínima exigida (75% das aulas).
-const MIN_ATTENDANCE_RATE = 0.75;
+const { MIN_ATTENDANCE_RATE } = require('./gradeRules');
 
 // Início do ano letivo usado nos indicadores do painel.
 function schoolYearStart() {

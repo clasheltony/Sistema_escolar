@@ -98,7 +98,7 @@
           <% if (reportData.length > 0) { %>
             <% reportData.forEach(function(r) { %>
               <% if (selectedSemester) { %>
-                <% var isAprovado = parseFloat(r.semesterAverage) >= 6 && parseFloat(r.attendanceAvg) >= 75; %>
+                <% var isAprovado = r.status.approved; %>
                 <tr class="<%= !r.student.active ? 'opacity-75 bg-light' : '' %>">
                   <td><%= r.student.enrollment || '-' %></td>
                   <td class="fw-bold <%= !r.student.active ? 'text-decoration-line-through text-muted' : '' %>">
@@ -110,7 +110,7 @@
                   <td><%= r.b1.attendanceRate %>%</td>
                   <td><%= r.b2.attendanceRate %>%</td>
                   <td>
-                    <span class="badge bg-<%= parseFloat(r.attendanceAvg) >= 75 ? 'success' : 'danger' %>"><%= r.attendanceAvg %>%</span>
+                    <span class="badge bg-<%= r.status.infrequent ? 'warning text-dark' : 'success' %>"><%= r.attendanceAvg %>%</span>
                   </td>
                   <td><%= r.b1.notaAVIFinal.toFixed(1) %></td>
                   <td><%= r.b2.notaAVIFinal.toFixed(1) %></td>
@@ -123,10 +123,13 @@
                     <% } else { %>
                       <span class="badge bg-danger"><i class="bi bi-exclamation-circle"></i> Reprovado</span>
                     <% } %>
+                    <% if (r.status.infrequent) { %>
+                      <span class="badge bg-warning text-dark" title="Frequência abaixo de 75% (não reprova)"><i class="bi bi-calendar-x"></i> Infrequente</span>
+                    <% } %>
                   </td>
                 </tr>
               <% } else { %>
-                <% var isAprovado = parseFloat(r.mediaBimestral) >= 6 && parseFloat(r.attendanceRate) >= 75; %>
+                <% var isAprovado = r.status.approved; %>
                 <tr class="<%= !r.student.active ? 'opacity-75 bg-light' : '' %>">
                   <td><%= r.student.enrollment || '-' %></td>
                   <td class="fw-bold <%= !r.student.active ? 'text-decoration-line-through text-muted' : '' %>">
@@ -136,7 +139,7 @@
                     <% } %>
                   </td>
                   <td>
-                    <span class="badge bg-<%= parseFloat(r.attendanceRate) >= 75 ? 'success' : 'danger' %>"><%= r.attendanceRate %>%</span>
+                    <span class="badge bg-<%= r.status.infrequent ? 'warning text-dark' : 'success' %>"><%= r.attendanceRate %>%</span>
                   </td>
                   <td><%= r.vistoStatus %></td>
                   <td><%= r.notaAVI.toFixed(1) %></td>
@@ -155,6 +158,9 @@
                       <span class="badge bg-success"><i class="bi bi-check-circle"></i> Aprovado</span>
                     <% } else { %>
                       <span class="badge bg-danger"><i class="bi bi-exclamation-circle"></i> Reprovado</span>
+                    <% } %>
+                    <% if (r.status.infrequent) { %>
+                      <span class="badge bg-warning text-dark" title="Frequência abaixo de 75% (não reprova)"><i class="bi bi-calendar-x"></i> Infrequente</span>
                     <% } %>
                   </td>
                 </tr>

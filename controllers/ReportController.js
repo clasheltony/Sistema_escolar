@@ -3,7 +3,7 @@ const { HttpError } = require('../utils/httpError');
 const { Class, Student, Attendance, Grade, Bimester, Teacher } = require('../models');
 const { classScope } = require('../middleware/auth');
 const { calculateBimesterDataByStudent } = require('../services/reportMetrics');
-const { needsRecuperacao } = require('../services/gradeRules');
+const { needsRecuperacao, studentStatus } = require('../services/gradeRules');
 const { buildDateFilter, dedupeBimesters, ensureBimestersForTeacher, getBimesterByNumber } = require('../services/bimesters');
 
 async function calcBimesterDataBatch(studentIds, dateFilter = {}) {
@@ -88,14 +88,20 @@ exports.getReport = async (req, res) => {
           const d2 = b2Data.get(student.id);
           const attendanceAvg = ((parseFloat(d1.attendanceRate) + parseFloat(d2.attendanceRate)) / 2).toFixed(2);
           const semesterAverage = Math.round((d1.mediaBimestral + d2.mediaBimestral) / 2);
-          reportData.push({ student, b1: d1, b2: d2, attendanceAvg, semesterAverage });
+          const status = studentStatus({
+            average: semesterAverage,
+            attendancePercent: attendanceAvg,
+            totalClasses: d1.totalClasses + d2.totalClasses
+          });
+          reportData.push({ student, b1: d1, b2: d2, attendanceAvg, semesterAverage, status });
         }
       }
     } else {
       const dataByStudent = await calcBimesterDataBatch(students.map(student => student.id), dateFilter);
       for (const student of students) {
         const d = dataByStudent.get(student.id);
-        reportData.push({ student, ...d });
+        const status = studentStatus({ average: d.mediaBimestral, attendancePercent: d.attendanceRate, totalClasses: d.totalClasses });
+        reportData.push({ student, ...d, status });
       }
     }
   }

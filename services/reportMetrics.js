@@ -39,6 +39,7 @@ function calculateBimesterData(attendances, grades) {
   const mediaBimestral = Math.round((notaAVIFinal + notaPratica + avaliacaoContinua) / 3);
 
   return {
+    totalClasses,
     attendanceRate,
     vistoStatus: `${earnedVistos}/${totalVistos}`,
     notaAVI,
